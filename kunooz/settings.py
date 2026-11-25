@@ -235,6 +235,53 @@ EMAIL_USE_TLS = True
 EMAIL_TIMEOUT = 15
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default=f'كنوز <{EMAIL_HOST_USER or "noreply@" + MAIN_DOMAIN}>')
 
+# =========================
+# LOGGING — أخطاء الإنتاج كانت تُفقد بالكامل (DEBUG=False بدون LOGGING ولا ADMINS)
+# كل شيء إلى stdout فيظهر في سجلات Dokploy/Docker. ADMIN_EMAIL اختياري لإرسال تقرير بكل 500.
+# =========================
+LOG_LEVEL = config('LOG_LEVEL', default='INFO').upper()
+_admin_email = config('ADMIN_EMAIL', default='')
+ADMINS = [('كنوز', _admin_email)] if _admin_email else []
+SERVER_EMAIL = config('SERVER_EMAIL', default=DEFAULT_FROM_EMAIL)
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'},
+    },
+    'filters': {
+        'require_debug_false': {'()': 'django.utils.log.RequireDebugFalse'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'verbose'},
+        'mail_admins': {
+            'level': 'ERROR',
+            'class': 'django.utils.log.AdminEmailHandler',
+            'filters': ['require_debug_false'],
+        },
+    },
+    'root': {'handlers': ['console'], 'level': LOG_LEVEL},
+    'loggers': {
+        'django.request': {
+            'handlers': ['console'] + (['mail_admins'] if ADMINS else []),
+            'level': 'WARNING',
+            'propagate': False,
+        },
+    },
+}
+
+# Sentry/GlitchTip اختياري: يعمل فقط إذا ضُبط SENTRY_DSN وثُبِّتت الحزمة sentry-sdk
+_sentry_dsn = config('SENTRY_DSN', default='')
+if _sentry_dsn:
+    try:
+        import sentry_sdk
+        sentry_sdk.init(dsn=_sentry_dsn, send_default_pii=False,
+                        traces_sample_rate=config('SENTRY_TRACES_RATE', default=0.0, cast=float))
+    except ImportError:
+        import logging as _logging
+        _logging.getLogger(__name__).warning('SENTRY_DSN مضبوط لكن sentry-sdk غير مثبتة')
+
 # إعدادات الجلسة
 SESSION_COOKIE_AGE = 1209600  # أسبوعين بالثواني
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False

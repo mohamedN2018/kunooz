@@ -7,7 +7,8 @@ from django.db.models import Q, Count, Sum
 from django.utils import timezone
 from django.http import JsonResponse, HttpResponseForbidden, HttpResponse
 from django.contrib import messages
-from django.db import transaction
+from django.db import connection, transaction
+import django
 from django.contrib.auth.models import User
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
@@ -18,12 +19,16 @@ from django.utils.html import strip_tags
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET
 from django.conf import settings
+from django.urls import reverse
 
 from .models import *
 from .forms import *
 from . import ratelimit
 import json
+import logging
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 # ======== دوال المساعدة ========
 def is_content_editor(user):
@@ -302,6 +307,8 @@ def grants(request):
     
     # التصفية
     grant_type = request.GET.get('type', '')
+    if grant_type not in ('scholarship', 'training'):
+        grant_type = ''  # قائمة بيضاء: لا نعيد أي قيمة خام إلى القالب
     sort_by = request.GET.get('sort', 'deadline')
     
     if grant_type == 'scholarship':
@@ -996,65 +1003,61 @@ def password_reset_confirm(request, uidb64, token):
 
 
 # ======== استعادة كلمة المرور ========
+RESET_MAX_PER_HOUR = 5
+
+
 def password_reset_request(request):
-    """طلب إعادة تعيين كلمة المرور"""
+    """طلب إعادة تعيين كلمة المرور.
+
+    الرد واحد سواء وُجد حساب بهذا البريد أم لا (منعاً لكشف الحسابات المسجلة)،
+    ومحدود بعدد الطلبات لكل IP.
+    """
     if request.user.is_authenticated:
         messages.info(request, 'أنت مسجل الدخول بالفعل!')
         return redirect('home')
-    
+
     if request.method == 'POST':
+        ip = ratelimit.client_ip(request)
+        if ratelimit.is_limited('pwreset', ip, RESET_MAX_PER_HOUR):
+            messages.error(request, 'محاولات كثيرة. حاول مرة أخرى بعد قليل.')
+            return render(request, 'auth/password_reset.html',
+                          {'form': CustomPasswordResetForm()}, status=429)
+
         form = CustomPasswordResetForm(request.POST)
         if form.is_valid():
+            ratelimit.hit('pwreset', ip, 3600)
             email = form.cleaned_data['email']
-            
-            associated_users = User.objects.filter(Q(email__iexact=email))
-            
-            if associated_users.exists():
-                for user in associated_users:
-                    if user.is_active:
-                        subject = "إعادة تعيين كلمة المرور - موقع التعليم"
-                        token = default_token_generator.make_token(user)
-                        uid = urlsafe_base64_encode(force_bytes(user.pk))
-                        
-                        reset_url = request.build_absolute_uri(
-                            f'/reset/{uid}/{token}/'
-                        )
-                        
-                        context = {
-                            'email': user.email,
-                            'username': user.username,
-                            'reset_url': reset_url,
-                            'site_name': 'موقع التعليم',
-                            'user': user,
-                        }
-                        
-                        html_message = render_to_string('emails/password_reset_email.html', context)
-                        plain_message = strip_tags(html_message)
-                        
-                        try:
-                            send_mail(
-                                subject=subject,
-                                message=plain_message,
-                                from_email=settings.DEFAULT_FROM_EMAIL,
-                                recipient_list=[user.email],
-                                html_message=html_message,
-                                fail_silently=False,
-                            )
-                            
-                            messages.success(request, f'تم إرسال رابط إعادة التعيين إلى {email}.')
-                            return render(request, 'auth/password_reset_done.html', {'email': email})
-                            
-                        except Exception as e:
-                            messages.error(request, f'حدث خطأ أثناء إرسال البريد: {str(e)}')
-                    else:
-                        messages.error(request, 'هذا الحساب غير مفعل.')
-            else:
-                messages.error(request, 'لا يوجد حساب مرتبط بهذا البريد الإلكتروني.')
-        else:
-            messages.error(request, 'يرجى إدخال بريد إلكتروني صحيح.')
+            for user in User.objects.filter(email__iexact=email, is_active=True):
+                uid = urlsafe_base64_encode(force_bytes(user.pk))
+                token = default_token_generator.make_token(user)
+                reset_path = reverse('password_reset_confirm', kwargs={'uidb64': uid, 'token': token})
+                reset_url = request.build_absolute_uri(reset_path)
+                context = {
+                    'email': user.email,
+                    'username': user.username,
+                    'reset_url': reset_url,
+                    'domain': request.get_host(),
+                    'site_name': 'كنوز',
+                    'user': user,
+                }
+                html_message = render_to_string('emails/password_reset_email.html', context)
+                try:
+                    send_mail(
+                        subject='إعادة تعيين كلمة المرور - كنوز',
+                        message=strip_tags(html_message),
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[user.email],
+                        html_message=html_message,
+                        fail_silently=False,
+                    )
+                except Exception:
+                    logger.exception('password reset email failed (user id=%s)', user.pk)
+            # نفس الرد دائماً — لا نكشف إن كان البريد مسجلاً
+            return render(request, 'auth/password_reset_done.html', {'email': email})
+        messages.error(request, 'يرجى إدخال بريد إلكتروني صحيح.')
     else:
         form = CustomPasswordResetForm()
-    
+
     return render(request, 'auth/password_reset.html', {'form': form})
 
 
@@ -1220,7 +1223,7 @@ def admin_dashboard(request):
         non_editor_users = total_users - active_editors
         active_editors_percentage = (active_editors / total_users * 100) if total_users > 0 else 0
         
-        today = timezone.now().date()
+        today = timezone.localdate()
         views_today = Post.objects.filter(publish_date__date=today).aggregate(Sum('views'))['views__sum'] or 0
         
         posts_by_type = {
@@ -1261,6 +1264,10 @@ def admin_dashboard(request):
         'approved_comments_percentage': round(approved_comments_percentage, 1),
         'user': user,
         'is_superuser': is_superuser,
+        'system_info': {
+            'django_version': django.get_version(),
+            'db_vendor': {'postgresql': 'PostgreSQL', 'sqlite': 'SQLite'}.get(connection.vendor, connection.vendor),
+        },
         **admin_context,
     })
 
@@ -1411,7 +1418,7 @@ def admin_settings(request):
         if form.is_valid():
             form.save()
             messages.success(request, 'تم حفظ الإعدادات بنجاح')
-            return redirect('admin_settings')
+            return redirect('control_settings')
     else:
         form = SiteSettingsForm(instance=site_settings)
     
@@ -1543,20 +1550,26 @@ def staff_manage_posts(request):
 # ======== وظائف إضافية ========
 @login_required
 def delete_account(request):
-    """حذف حساب المستخدم"""
+    """حذف حساب المستخدم (POST + تأكيد كلمة المرور). منشورات الكاتب تبقى باسم «كاتب سابق»."""
+    scope, ident = 'delacct', request.user.pk
     if request.method == 'POST':
+        if ratelimit.is_limited(scope, ident, 5):
+            messages.error(request, 'محاولات كثيرة. حاول مرة أخرى بعد قليل.')
+            return render(request, 'auth/delete_account.html', status=429)
         password = request.POST.get('password', '')
-        
-        user = authenticate(username=request.user.username, password=password)
-        
-        if user is not None:
-            user.delete()
+        if request.user.check_password(password):
+            if request.user.is_superuser and not User.objects.filter(is_superuser=True, is_active=True).exclude(pk=request.user.pk).exists():
+                messages.error(request, 'لا يمكن حذف آخر حساب مدير للموقع.')
+                return render(request, 'auth/delete_account.html', status=400)
+            user = request.user
             logout(request)
+            user.delete()
             messages.success(request, 'تم حذف حسابك بنجاح. نأسف لرحيلك!')
             return redirect('home')
-        else:
-            messages.error(request, 'كلمة المرور غير صحيحة!')
-    
+        ratelimit.hit(scope, ident, 15 * 60)
+        messages.error(request, 'كلمة المرور غير صحيحة!')
+        return render(request, 'auth/delete_account.html', status=400)
+
     return render(request, 'auth/delete_account.html')
 
 

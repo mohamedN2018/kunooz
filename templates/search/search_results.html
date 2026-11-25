@@ -49,6 +49,7 @@
         <div class="mb-8">
             <form method="get" action="{% url 'search' %}" 
                   class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                {% if category_filter %}<input type="hidden" name="category" value="{{ category_filter }}">{% endif %}
                 <div class="flex flex-col md:flex-row gap-4 items-center">
                     <div class="flex-1 w-full">
                         <div class="relative">
@@ -264,10 +265,8 @@
                                     
                                     <!-- مقتطف من المحتوى -->
                                     <p class="text-gray-600 dark:text-gray-300 mb-4 line-clamp-3">
-                                        {% if query in result.excerpt %}
-                                            {{ result.excerpt|safe }}
-                                        {% elif result.excerpt %}
-                                            {{ result.excerpt|safe|truncatechars:150 }}
+                                        {% if result.excerpt %}
+                                            {{ result.excerpt|truncatechars:150 }}
                                         {% else %}
                                             {{ result.content|striptags|truncatechars:150 }}
                                         {% endif %}
@@ -378,7 +377,7 @@
                             </h4>
                             <div class="flex flex-wrap justify-center gap-3">
                             {% for popular_term in popular_terms %}
-                            <a href="{% url 'search' %}?query={{ popular_term|urlencode }}" 
+                            <a href="{% url 'search' %}?q={{ popular_term|urlencode }}" 
                             class="px-4 py-2 bg-gray-100 dark:bg-gray-800 rounded-full 
                                     text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700">
                                 {{ popular_term }}
@@ -392,54 +391,4 @@
         </div>
     </div>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-    <script>
-        // الاكتمال التلقائي للبحث
-        let searchInput = document.querySelector('input[name="q"]');
-        let timeout = null;
-
-        searchInput.addEventListener('input', function(e) {
-            clearTimeout(timeout);
-            
-            timeout = setTimeout(function() {
-                let query = e.target.value.trim();
-                
-                if (query.length >= 2) {
-                    fetch(`/search/autocomplete/?term=${encodeURIComponent(query)}`, {
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest'
-                        }
-                    })
-                    .then(response => response.json())
-                    .then(data => {
-                        // هنا يمكنك عرض الاقتراحات
-                        console.log('Suggestions:', data);
-                        // يمكنك إضافة منطق لعرض القائمة المنسدلة
-                    })
-                    .catch(error => console.error('Error:', error));
-                }
-            }, 300); // تأخير 300ms
-        });
-
-        // تمييز نص البحث في النتائج
-        function highlightText(text, query) {
-            if (!query) return text;
-            
-            const regex = new RegExp(`(${query})`, 'gi');
-            return text.replace(regex, '<span class="search-highlight">$1</span>');
-        }
-
-        // تطبيق التمييز عند تحميل الصفحة
-        document.addEventListener('DOMContentLoaded', function() {
-            const query = '{{ query|escapejs }}';
-            if (query) {
-                // تمييز النصوص في النتائج
-                document.querySelectorAll('.search-result-title, .search-result-excerpt').forEach(el => {
-                    el.innerHTML = highlightText(el.innerHTML, query);
-                });
-            }
-        });
-    </script>
 {% endblock %}

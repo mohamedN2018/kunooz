@@ -2,6 +2,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.utils.text import slugify
+from django.utils.html import strip_tags
 from django.utils.translation import gettext_lazy as _
 from django.urls import reverse
 from django.conf import settings
@@ -147,9 +148,11 @@ class Post(models.Model):
 
     # المعلومات الأساسية
     title = models.CharField(max_length=200, verbose_name="العنوان")
-    slug = models.SlugField(max_length=250, unique=True, verbose_name="الرابط")
-    category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name='posts', verbose_name="الفئة")
-    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='posts', verbose_name="المؤلف")
+    slug = models.SlugField(max_length=250, unique=True, allow_unicode=True, verbose_name="الرابط")
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='posts', verbose_name="الفئة")
+    # SET_NULL: حذف حساب الكاتب لا يمسح منشوراته (تُعرض باسم «كاتب سابق»)
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='posts', verbose_name="المؤلف")
 
     # المحتوى
     # كان RichTextField من django-ckeditor (CKEditor 4 منتهي الدعم وبه ثغرات)؛ المحرر الآن Jodit في الواجهة
@@ -204,6 +207,8 @@ class Post(models.Model):
         
         # تنظيف المحتوى من HTML خطير (XSS) لأنه يُعرض بدون escaping
         self.content = sanitize_html(self.content)
+        # الملخص نص عادي: يُزال أي وسم HTML منه (يُعرض في البحث والقوائم والـ SEO)
+        self.excerpt = strip_tags(self.excerpt or '').strip()
 
         # نشر تلقائي
         if self.status == self.Status.PUBLISHED and not self.publish_date:
@@ -254,6 +259,20 @@ class Post(models.Model):
 
     def increment_views(self):
         Post.objects.filter(pk=self.pk).update(views=models.F("views") + 1)
+
+    @property
+    def author_name(self):
+        """اسم الكاتب للعرض؛ «كاتب سابق» إذا حُذف حسابه."""
+        if self.author_id is None:
+            return 'كاتب سابق'
+        return self.author.get_full_name() or self.author.username
+
+    @property
+    def author_initial(self):
+        """أول حرف من اسم الكاتب لصورة الأفاتار الحرفية."""
+        if self.author_id is None:
+            return "؟"
+        return (self.author.first_name or self.author.username or "?")[:1].upper()
 
     @property
     def display_title(self):
@@ -364,6 +383,7 @@ class SiteSettings(models.Model):
     # صفحات قانونية (فارغة = نص افتراضي يصف ما يجمعه الموقع فعلاً)
     about_content = models.TextField(blank=True, verbose_name="نص صفحة من نحن")
     privacy_content = models.TextField(blank=True, verbose_name="نص سياسة الخصوصية")
+    terms_content = models.TextField(blank=True, verbose_name="نص شروط الاستخدام")
 
     # التواريخ
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإنشاء")

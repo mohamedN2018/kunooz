@@ -10,6 +10,16 @@ from django.contrib.auth.forms import (
 from .models import *
 from .editor import PostEditorWidget
 
+MAX_UPLOAD_IMAGE_BYTES = 5 * 1024 * 1024  # 5MB — FILE_UPLOAD_MAX_MEMORY_SIZE لا يحدّ حجم الرفع فعلياً
+
+
+def check_image_size(upload):
+    """يرفض الصور الأكبر من 5MB (يُستدعى من clean_<field> في النماذج)."""
+    if upload and hasattr(upload, 'size') and upload.size > MAX_UPLOAD_IMAGE_BYTES:
+        raise forms.ValidationError('حجم الصورة أكبر من 5 ميجابايت.')
+    return upload
+
+
 # ======== وظيفة مساعدة للتنسيق التلقائي ========
 def apply_field_styling(field, field_type, label=None):
     """تطبيق تنسيق تلقائي على حقل مع دعم Dark Mode"""
@@ -160,6 +170,9 @@ class UserProfileForm(forms.ModelForm):
         model = UserProfile
         fields = ['full_name', 'bio', 'profile_image', 'phone', 'birth_date']
     
+    def clean_profile_image(self):
+        return check_image_size(self.cleaned_data.get('profile_image'))
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['profile_image'].widget.attrs.update({'class': 'form-control-file'})
@@ -270,6 +283,12 @@ class PostForm(forms.ModelForm):
         if self.instance.pk and not self.is_bound:
             self.initial['tags_input'] = '، '.join(self.instance.tags.values_list('name', flat=True))
 
+    def clean_featured_image(self):
+        return check_image_size(self.cleaned_data.get('featured_image'))
+
+    def clean_image(self):
+        return check_image_size(self.cleaned_data.get('image'))
+
     def clean_tags_input(self):
         import re
         raw = self.cleaned_data.get('tags_input') or ''
@@ -316,3 +335,21 @@ class SiteSettingsForm(forms.ModelForm):
             field_type = type(field).__name__
             label = field.label or field_name.replace('_', ' ').title()
             field = apply_field_styling(field, field_type, label)
+
+
+# ======== نموذج التواصل ========
+class ContactForm(forms.Form):
+    name = forms.CharField(label='الاسم', max_length=100)
+    email = forms.EmailField(label='البريد الإلكتروني', max_length=254)
+    subject = forms.CharField(label='الموضوع', max_length=150)
+    message = forms.CharField(label='الرسالة', max_length=3000, widget=forms.Textarea(attrs={'rows': 6}))
+    # honeypot: حقل مخفي بالـ CSS؛ البوتات تملؤه فنتجاهل الرسالة بصمت
+    website = forms.CharField(required=False, widget=forms.TextInput(attrs={
+        'tabindex': '-1', 'autocomplete': 'off', 'aria-hidden': 'true'}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, field in self.fields.items():
+            if name == 'website':
+                continue
+            apply_field_styling(field, 'TextField' if name == 'message' else field.__class__.__name__)

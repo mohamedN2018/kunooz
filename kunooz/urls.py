@@ -31,6 +31,8 @@ urlpatterns = [
     path("ads.txt", pages.ads_txt, name="ads_txt"),
     path("about/", pages.about, name="about"),
     path("privacy/", pages.privacy, name="privacy"),
+    path("terms/", pages.terms, name="terms"),
+    path("contact/", pages.contact, name="contact"),
     path("advertise/", pages.advertise, name="advertise"),
     path("health", health, name="health"),
     path("health/", health),

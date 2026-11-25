@@ -175,11 +175,11 @@ class Advertisement(models.Model):
         """تنظيف وفحص البيانات قبل الحفظ"""
         from django.core.exceptions import ValidationError
         
-        if self.start_date >= self.end_date:
+        if self.start_date and self.end_date and self.start_date >= self.end_date:
             raise ValidationError(_('يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء'))
         
         # للإعلانات الجديدة فقط؛ كان يُطبق على كل حفظ فيفشل تسجيل الظهور/النقر وأي تعديل بمجرد بدء الإعلان
-        if self._state.adding and self.start_date < timezone.now() - timezone.timedelta(minutes=5):
+        if self._state.adding and self.start_date and self.start_date < timezone.now() - timezone.timedelta(minutes=5):
             raise ValidationError(_('لا يمكن أن يكون تاريخ البدء في الماضي'))
 
     def save(self, *args, **kwargs):

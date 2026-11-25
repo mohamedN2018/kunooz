@@ -59,7 +59,7 @@ class PageViewAdmin(admin.ModelAdmin):
     
     def session_link(self, obj):
         url = f"/admin/analytics/visitorsession/{obj.session.id}/change/"
-        return format_html('<a href="{}">{}</a>', url, obj.session.session_id_short())
+        return format_html('<a href="{}">{}</a>', url, str(obj.session.session_id)[:8])
     session_link.short_description = 'الجلسة'
     
     def scroll_depth_display(self, obj):
@@ -81,7 +81,7 @@ class RealTimeVisitorAdmin(admin.ModelAdmin):
     
     def session_link(self, obj):
         url = f"/admin/analytics/visitorsession/{obj.session.id}/change/"
-        return format_html('<a href="{}">{}</a>', url, obj.session.session_id_short())
+        return format_html('<a href="{}">{}</a>', url, str(obj.session.session_id)[:8])
     session_link.short_description = 'الجلسة'
     
     def current_page_short(self, obj):

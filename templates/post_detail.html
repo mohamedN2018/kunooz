@@ -73,11 +73,11 @@
                      class="w-12 h-12 rounded-full object-cover border-2 border-white dark:border-gray-800 shadow">
                 {% else %}
                 <div class="w-12 h-12 bg-gradient-to-r from-blue-400 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg shadow">
-                    {{ post.author.first_name|default:post.author.username|first|upper }}
+                    {{ post.author_initial }}
                 </div>
                 {% endif %}
                 <div>
-                    <h4 class="font-bold text-gray-800 dark:text-white">{{ post.author.get_full_name|default:post.author.username }}</h4>
+                    <h4 class="font-bold text-gray-800 dark:text-white">{{ post.author_name }}</h4>
                     <div class="flex items-center text-gray-500 dark:text-gray-400 text-sm">
                         <i class="fas fa-calendar ml-2"></i>
                         <span>{{ post.publish_date|date:"Y/m/d" }}</span>
@@ -187,13 +187,13 @@
                     </button>
                     
                     <p class="text-purple-200 text-sm mt-4">
-                        <i class="fas fa-info-circle mr-1"></i> انتظر {{ post.link_delay }} ثانية للوصول إلى الرابط
+                        <i class="fas fa-info-circle mr-1"></i> انتظر {{ post.link_delay|default:0 }} ثانية للوصول إلى الرابط
                     </p>
                 </div>
                 
                 <script>
                     document.addEventListener('DOMContentLoaded', function() {
-                        const delay = {{ post.link_delay }};
+                        const delay = {{ post.link_delay|default:0|add:0 }};
                         const countdownEl = document.getElementById('main-countdown');
                         const buttonEl = document.getElementById('main-link-button');
                         const link = '{{ post.link|escapejs }}';
@@ -322,7 +322,6 @@
                                 <div class="flex justify-between items-start mb-3">
                                     <div>
                                         <h5 class="font-bold text-gray-800 dark:text-white transition-colors duration-300">{{ comment.name }}</h5>
-                                        <p class="text-gray-500 dark:text-gray-400 text-sm mt-1 transition-colors duration-300">{{ comment.email }}</p>
                                     </div>
                                     <div class="flex items-center">
                                         <span class="text-gray-500 dark:text-gray-400 text-sm ml-4 transition-colors duration-300">{{ comment.created_at|timesince }}</span>

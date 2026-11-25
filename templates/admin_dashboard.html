@@ -581,9 +581,9 @@
                                     <td>
                                         <div class="flex items-center gap-2">
                                             <div class="w-8 h-8 bg-gradient-to-r from-blue-400 to-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold">
-                                                {{ post.author.first_name|default:post.author.username|first|upper }}
+                                                {{ post.author_initial }}
                                             </div>
-                                            <span class="text-gray-700 dark:text-gray-300 text-sm">{{ post.author.get_full_name|default:post.author.username|truncatechars:15 }}</span>
+                                            <span class="text-gray-700 dark:text-gray-300 text-sm">{{ post.author_name|truncatechars:15 }}</span>
                                         </div>
                                     </td>
                                     <td>
@@ -785,7 +785,7 @@
                         </a>
 
                         <!-- إدارة التصنيفات -->
-                        <a href=""/admin/core/category/"" 
+                        <a href="/admin/core/category/" 
                             class="quick-action-card flex items-center justify-between p-4 rounded-xl hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors group border border-green-200 dark:border-green-800">
                             <div class="flex items-center gap-3">
                                 <div class="icon-wrapper bg-gradient-to-r from-green-100 to-green-200 text-green-600 dark:from-green-900 dark:to-green-800 dark:text-green-300 group-hover:scale-110">
@@ -926,7 +926,7 @@
                     <div class="space-y-4">
                         <div class="flex justify-between items-center p-3 bg-white/10 rounded-lg">
                             <span class="text-gray-300">نسخة Django:</span>
-                            <span class="font-medium">4.2.7</span>
+                            <span class="font-medium">{{ system_info.django_version }}</span>
                         </div>
                         
                         <div class="flex justify-between items-center p-3 bg-white/10 rounded-lg">
@@ -938,27 +938,11 @@
                         
                         <div class="flex justify-between items-center p-3 bg-white/10 rounded-lg">
                             <span class="text-gray-300">قاعدة البيانات:</span>
-                            <span class="font-medium">SQLite</span>
+                            <span class="font-medium">{{ system_info.db_vendor }}</span>
                         </div>
                         
-                        <div class="flex justify-between items-center p-3 bg-white/10 rounded-lg">
-                            <span class="text-gray-300">الذاكرة المستخدمة:</span>
-                            <span class="font-medium">45%</span>
-                        </div>
-                        
-                        <div class="flex justify-between items-center p-3 bg-white/10 rounded-lg">
-                            <span class="text-gray-300">آخر نسخة احتياطية:</span>
-                            <span class="font-medium">اليوم 10:30</span>
-                        </div>
                     </div>
                     
-                    <div class="mt-8 pt-8 border-t border-purple-700">
-                        <button onclick="runSystemCheck()" 
-                                class="w-full px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg hover:opacity-90 font-medium shadow-lg transform hover:-translate-y-0.5 transition flex items-center justify-center gap-2">
-                            <i class="fas fa-sync-alt"></i>
-                            فحص النظام
-                        </button>
-                    </div>
                 </div>
             </div>
         </div>
@@ -1128,58 +1112,6 @@
             });
         }
 
-        /* =======================
-        رفض تعليق
-        ======================= */
-        function rejectComment(commentId, event) {
-            event.preventDefault();
-
-            if (!confirm('هل تريد رفض وحذف هذا التعليق؟')) return;
-
-            const button = event.target.closest('button');
-            setLoading(button, true);
-
-            fetch(rejectCommentUrl.replace('0', commentId), {
-                method: 'POST',
-                headers: {
-                    'X-CSRFToken': getCSRFToken(),
-                },
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    showNotification('تم رفض التعليق', 'success');
-                    setTimeout(() => location.reload(), 400);
-                } else {
-                    throw new Error();
-                }
-            })
-            .catch(() => {
-                setLoading(button, false);
-                showNotification('حدث خطأ في الاتصال', 'error');
-            });
-        }
-
-        /* =======================
-        فحص النظام (UI فقط)
-        ======================= */
-        function runSystemCheck(event) {
-            const button = event.target.closest('button');
-            const original = button.innerHTML;
-
-            button.disabled = true;
-            button.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> جاري الفحص...';
-
-            setTimeout(() => {
-                button.innerHTML = '<i class="fas fa-check-circle mr-2"></i> تم الفحص';
-                showNotification('تم فحص النظام بنجاح', 'success');
-
-                setTimeout(() => {
-                    button.innerHTML = original;
-                    button.disabled = false;
-                }, 2000);
-            }, 1500);
-        }
 
         /* =======================
         عند التحميل

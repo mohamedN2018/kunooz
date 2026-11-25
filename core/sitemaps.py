@@ -20,7 +20,7 @@ class StaticViewSitemap(HttpsDomainSitemap):
     priority = 1.0
 
     def items(self):
-        return ["home", "courses", "articles", "grants", "books", "about", "privacy", "advertise"]
+        return ["home", "courses", "articles", "grants", "books", "about", "privacy", "terms", "contact", "advertise"]
 
     def location(self, item):
         return reverse(item)

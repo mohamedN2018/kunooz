@@ -230,7 +230,7 @@ class SiteSettingsAdmin(admin.ModelAdmin):
             'fields': ('ads_enabled', 'adsense_client', 'ads_txt'),
             'description': 'قبل التفعيل: راجع تقرير الجاهزية في /ads/report/ وعاين الأماكن بفتح أي صفحة مع ?ads_preview=1',
         }),
-        ('الصفحات القانونية', {'fields': ('about_content', 'privacy_content'),
+        ('الصفحات القانونية', {'fields': ('about_content', 'privacy_content', 'terms_content'),
                                'description': 'اتركها فارغة لاستخدام النص الافتراضي الذي يصف ما يجمعه الموقع فعلاً.'}),
         ('وسائل التواصل', {'fields': ('facebook_url', 'instagram_url', 'youtube_url')}),
     )

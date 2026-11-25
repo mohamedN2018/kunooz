@@ -221,7 +221,7 @@
                 
                 <div class="flex items-center space-x-3 space-x-reverse">
                     <span class="text-gray-600 dark:text-gray-400 text-sm">ترتيب حسب:</span>
-                    <select onchange="window.location.href = window.location.pathname + '?type={{ current_type }}&sort=' + this.value"
+                    <select id="grants-sort" data-type="{{ current_type }}" aria-label="ترتيب المنح"
                             class="px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white dark:bg-gray-700 text-sm shadow-sm">
                         <option value="deadline" {% if current_sort == 'deadline' %}selected{% endif %}>الموعد النهائي</option>
                         <option value="newest" {% if current_sort == 'newest' %}selected{% endif %}>الأحدث</option>
@@ -496,6 +496,14 @@
 </section>
 
 <script>
+// ترتيب المنح: القيم تُقرأ من data-* وتُبنى كـ URLSearchParams (لا حقن نصي في JS)
+document.getElementById('grants-sort')?.addEventListener('change', function () {
+    const params = new URLSearchParams();
+    if (this.dataset.type) params.set('type', this.dataset.type);
+    params.set('sort', this.value);
+    window.location.href = window.location.pathname + '?' + params.toString();
+});
+
 // دالة لعرض رابط التقديم بعد العد التنازلي
 function showApplicationLink(postId, delay) {
     const button = event.target.closest('button');

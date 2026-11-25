@@ -181,6 +181,7 @@ class AdvancedAnalyticsMiddleware:
             '/api/analytics/', '/analytics/', '/ads/', '/favicon.ico',
             '/health', '/robots.txt', '/sitemap.xml', '/autocomplete_search/',
             '/check-username/', '/check-email/', '/t/', '/feed/', '/editor/',
+            '/reset/', '/password-reset',  # روابط الاستعادة تحمل رمزاً سرياً: لا تُسجَّل في التحليلات
         ]
 
         if any(request.path.startswith(path) for path in skip_paths):

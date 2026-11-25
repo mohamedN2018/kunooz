@@ -27,7 +27,7 @@ COPY . .
 # ملفات static تُجمع وقت البناء وتُخدم عبر WhiteNoise.
 # الصور الموجودة في git تُحفظ في media-seed لأن media/ يُغطى بالـ volume الدائم وقت التشغيل.
 RUN MY_SECRET_KEY=build-only-not-a-secret LOCAL=True DEBUG=False \
-        python manage.py collectstatic --noinput --verbosity 0 \
+        python manage.py collectstatic --noinput --clear --verbosity 0 \
     && cp -a media media-seed \
     && sed -i 's/\r$//' scripts/*.sh \
     && chmod +x scripts/*.sh \

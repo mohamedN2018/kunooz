@@ -50,7 +50,7 @@ class LatestPostsFeed(Feed):
         return item.updated_at
 
     def item_author_name(self, item):
-        return item.author.get_full_name() or item.author.username
+        return item.author_name
 
     def item_categories(self, item):
         return [item.category.name] + [t.name for t in item.tags.all()]

@@ -69,7 +69,7 @@ def upload_editor_image(request):
             upload.seek(0)
             image = Image.open(upload)
             fmt = image.format
-        except (UnidentifiedImageError, OSError, SyntaxError):
+        except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
             return _error(f'الملف "{upload.name}" ليس صورة صالحة')
         if fmt not in ALLOWED_IMAGE_FORMATS:
             return _error('الصيغ المسموحة: JPG, PNG, WEBP, GIF')

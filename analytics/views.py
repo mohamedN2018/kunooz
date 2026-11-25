@@ -14,6 +14,14 @@ from django.shortcuts import get_object_or_404, redirect
 from django.contrib import messages
 from .models import *
 from django.utils import timezone
+import datetime as _dt
+
+
+def _aware(value):
+    """date -> datetime واعٍ بالمنطقة الزمنية (بداية اليوم بتوقيت القاهرة) لتجنب تحذير naive datetime."""
+    if isinstance(value, _dt.datetime):
+        return value
+    return timezone.make_aware(_dt.datetime.combine(value, _dt.time.min))
 from django.contrib.auth.models import User
 from core.models import *  # استبدل بما يتناسب مع مشروعك
 from django.db.models.functions import (
@@ -36,7 +44,7 @@ def calculate_bounce_rate():
 
 def calculate_start_date(period):
     """حساب تاريخ البدء بناءً على الفترة"""
-    today = timezone.now().date()
+    today = timezone.localdate()
     
     if period == 'today':
         return today
@@ -162,7 +170,7 @@ def get_recent_sessions():
 
 def calculate_country_trend(country_code, period):
     """حساب اتجاه الدولة (زيادة/نقصان)"""
-    today = timezone.now().date()
+    today = timezone.localdate()
     
     if period == '7d':
         current_start = today - timedelta(days=7)
@@ -219,6 +227,7 @@ def get_country_coordinates(country_code, coord_type='lat'):
 
 def get_hourly_analytics(start_date):
     """تحليل بيانات الساعات"""
+    start_date = _aware(start_date)
     hourly = VisitorSession.objects.filter(
         start_time__gte=start_date
     ).annotate(
@@ -252,6 +261,7 @@ def get_hourly_analytics(start_date):
 
 def get_daily_analytics(start_date):
     """تحليل بيانات الأيام"""
+    start_date = _aware(start_date)
     daily = VisitorSession.objects.filter(
         start_time__gte=start_date
     ).annotate(
@@ -268,6 +278,7 @@ def get_daily_analytics(start_date):
 
 def get_weekday_analytics(start_date):
     """تحليل بيانات أيام الأسبوع"""
+    start_date = _aware(start_date)
     weekdays_arabic = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
     
     weekday = VisitorSession.objects.filter(
@@ -327,6 +338,7 @@ def calculate_peak_time(data, group_by):
 
 def calculate_avg_duration(start_date):
     """حساب متوسط مدة الجلسة"""
+    start_date = _aware(start_date)
     avg = VisitorSession.objects.filter(
         start_time__gte=start_date
     ).aggregate(
@@ -427,7 +439,7 @@ def advanced_analytics_dashboard(request):
 def legacy_analytics_dashboard(request):
     """اللوحة القديمة (خرائط وتقارير) — متاحة على /analytics/dashboard/advanced/"""
     # حساب الإحصائيات الأساسية
-    today = timezone.now().date()
+    today = timezone.localdate()
     yesterday = today - timedelta(days=1)
     
     # إحصائيات إجمالية
@@ -476,7 +488,7 @@ def legacy_analytics_dashboard(request):
     geographic_data = calculate_geographic_data()
     
     # بيانات الإحصائيات حسب الوقت
-    hourly_data = get_hourly_analytics(timezone.now().date() - timedelta(days=7))
+    hourly_data = get_hourly_analytics(timezone.localdate() - timedelta(days=7))
     
     # أوقات الذروة
     peak_time_data = calculate_peak_time(hourly_data, 'hour')
@@ -503,7 +515,7 @@ def legacy_analytics_dashboard(request):
 @staff_member_required
 def simple_analytics_dashboard(request):
     """لوحة تحليلات مبسطة"""
-    today = timezone.now().date()
+    today = timezone.localdate()
     
     # الإحصائيات الأساسية
     stats = {
@@ -610,13 +622,13 @@ def country_analytics(request, country_code=None):
 def time_analytics(request):
     """تحليلات الوقت"""
     # توزيع الساعات
-    hourly_data = get_hourly_analytics(timezone.now().date() - timedelta(days=30))
+    hourly_data = get_hourly_analytics(timezone.localdate() - timedelta(days=30))
     
     # توزيع الأيام
-    daily_data = get_daily_analytics(timezone.now().date() - timedelta(days=30))
+    daily_data = get_daily_analytics(timezone.localdate() - timedelta(days=30))
     
     # توزيع أيام الأسبوع
-    weekday_data = get_weekday_analytics(timezone.now().date() - timedelta(days=90))
+    weekday_data = get_weekday_analytics(timezone.localdate() - timedelta(days=90))
     
     # وقت الذروة
     peak_hourly = calculate_peak_time(hourly_data, 'hour')
@@ -740,13 +752,13 @@ def export_analytics(request, format='csv'):
     
     if format == 'csv':
         response = HttpResponse(content_type='text/csv; charset=utf-8')
-        response['Content-Disposition'] = f'attachment; filename="analytics_{timezone.now().date()}.csv"'
+        response['Content-Disposition'] = f'attachment; filename="analytics_{timezone.localdate()}.csv"'
         response.write('﻿')
         
         writer = csv.writer(response)
         
         # كتابة عنوان الملف
-        writer.writerow(['إحصائيات الموقع', f'التاريخ: {timezone.now().date()}'])
+        writer.writerow(['إحصائيات الموقع', f'التاريخ: {timezone.localdate()}'])
         writer.writerow([])
         
         # إحصائيات عامة

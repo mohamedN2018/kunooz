@@ -1,0 +1,25 @@
+{% extends "pages/_page.html" %}
+{% block title %}تواصل معنا - {{ site.site_name|default:"كنوز" }}{% endblock %}
+{% block meta_description %}راسل فريق {{ site.site_name|default:"كنوز" }} لأي استفسار أو اقتراح أو إعلان.{% endblock %}
+{% block page_title %}تواصل معنا{% endblock %}
+{% block page_lead %}<p class="mt-2 opacity-90">أرسل لنا رسالتك وسنرد عليك على بريدك.</p>{% endblock %}
+{% block page_body %}
+<form method="post" novalidate class="space-y-4">
+    {% csrf_token %}
+    {% for field in form %}
+        {% if field.name == 'website' %}
+            <div style="position:absolute;left:-9999px;" aria-hidden="true">{{ field }}</div>
+        {% else %}
+            <div>
+                <label for="{{ field.id_for_label }}" class="block mb-1 font-semibold">{{ field.label }}</label>
+                {{ field }}
+                {% for err in field.errors %}<p class="text-red-600 text-sm mt-1" role="alert">{{ err }}</p>{% endfor %}
+            </div>
+        {% endif %}
+    {% endfor %}
+    <button type="submit" class="px-6 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">إرسال</button>
+</form>
+{% if site.contact_email %}
+<p>أو راسلنا مباشرة على <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a></p>
+{% endif %}
+{% endblock %}

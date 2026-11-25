@@ -34,7 +34,7 @@ def post_jsonld(post, site=None):
         'headline': post.display_title[:110],
         'description': strip_tags(post.display_description)[:300],
         'inLanguage': 'ar',
-        'author': {'@type': 'Person', 'name': post.author.get_full_name() or post.author.username},
+        'author': {'@type': 'Person', 'name': post.author_name},
         'publisher': {'@type': 'Organization', 'name': site_name},
         'mainEntityOfPage': {'@type': 'WebPage', '@id': _abs(post.get_absolute_url())},
     }

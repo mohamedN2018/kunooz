@@ -1,117 +1,53 @@
 {% extends "base.html" %}
+{% block title %}إعدادات الموقع - كنوز{% endblock %}
+{% block meta %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 {% block content %}
 
 <div class="max-w-5xl mx-auto px-4 py-6">
 
-    <!-- العنوان -->
     <div class="mb-6">
-        <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100">
-            إعدادات الموقع
-        </h1>
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-            التحكم في الإعدادات العامة والمحتوى الأساسي
-        </p>
+        <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100">إعدادات الموقع</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-400">التحكم في الإعدادات العامة والمحتوى الأساسي</p>
     </div>
 
-    <!-- النموذج -->
-    <form method="post" enctype="multipart/form-data"
+    <form method="post" enctype="multipart/form-data" novalidate
           class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-6 space-y-6">
         {% csrf_token %}
 
-        <!-- معلومات الموقع -->
-        <div>
-            <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-4">
-                المعلومات الأساسية
-            </h2>
+        {% if form.non_field_errors %}
+            <div class="p-3 rounded bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        اسم الموقع
-                    </label>
-                    {{ form.site_name }}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {% for field in form %}
+                <div class="{% if field.field.widget.input_type == 'checkbox' %}flex items-start gap-3{% else %}md:col-span-1{% endif %}{% if field.name == 'site_description' or field.name == 'ads_txt' or field.name == 'about_content' or field.name == 'privacy_content' or field.name == 'terms_content' %} md:col-span-2{% endif %}">
+                    {% if field.field.widget.input_type == 'checkbox' %}
+                        <div class="pt-1">{{ field }}</div>
+                        <div>
+                            <label for="{{ field.id_for_label }}" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ field.label }}</label>
+                            {% if field.help_text %}<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ field.help_text }}</p>{% endif %}
+                        </div>
+                    {% else %}
+                        <div class="w-full">
+                            <label for="{{ field.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ field.label }}</label>
+                            {% if field.name == 'site_logo' and site_settings.site_logo %}
+                                <img src="{{ site_settings.site_logo.url }}" class="h-16 w-auto rounded border dark:border-gray-700 mb-2" alt="شعار الموقع الحالي">
+                            {% endif %}
+                            {{ field }}
+                            {% if field.help_text %}<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ field.help_text }}</p>{% endif %}
+                        </div>
+                    {% endif %}
+                    {% for err in field.errors %}<p class="text-red-600 text-sm mt-1 w-full" role="alert">{{ err }}</p>{% endfor %}
                 </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        البريد الإلكتروني
-                    </label>
-                    {{ form.site_email }}
-                </div>
-            </div>
+            {% endfor %}
         </div>
 
-        <!-- الوصف -->
-        <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                وصف الموقع
-            </label>
-            {{ form.site_description }}
-        </div>
-
-        <!-- الشعار -->
-        <div>
-            <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-4">
-                الهوية البصرية
-            </h2>
-
-            <div class="flex items-center gap-4">
-                {% if settings.logo %}
-                    <img src="{{ settings.logo.url }}"
-                         class="h-16 w-auto rounded border dark:border-gray-700"
-                         alt="Logo">
-                {% endif %}
-
-                <div class="flex-1">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        شعار الموقع
-                    </label>
-                    {{ form.logo }}
-                </div>
-            </div>
-        </div>
-
-        <!-- إعدادات العرض -->
-        <div>
-            <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-4">
-                إعدادات العرض
-            </h2>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div class="flex items-center gap-2">
-                    {{ form.enable_dark_mode }}
-                    <label class="text-sm text-gray-700 dark:text-gray-300">
-                        تفعيل الوضع الداكن
-                    </label>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    {{ form.show_ads }}
-                    <label class="text-sm text-gray-700 dark:text-gray-300">
-                        عرض الإعلانات
-                    </label>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    {{ form.maintenance_mode }}
-                    <label class="text-sm text-gray-700 dark:text-gray-300">
-                        وضع الصيانة
-                    </label>
-                </div>
-            </div>
-        </div>
-
-        <!-- أزرار الحفظ -->
         <div class="flex justify-end gap-3 pt-4 border-t dark:border-gray-700">
-            <a href="/admin/"
-               class="px-4 py-2 rounded-md bg-gray-200 dark:bg-gray-700
-                      text-gray-800 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600">
+            <a href="{% url 'control_dashboard' %}"
+               class="px-4 py-2 rounded-md bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600">
                 رجوع
             </a>
-
-            <button type="submit"
-                    class="px-6 py-2 rounded-md bg-blue-600 text-white
-                           hover:bg-blue-700 transition">
+            <button type="submit" class="px-6 py-2 rounded-md bg-blue-600 text-white hover:bg-blue-700 transition">
                 حفظ التغييرات
             </button>
         </div>

@@ -1278,6 +1278,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ geographic_data.countries|json_script:"geo-countries" }}
 <!-- مكتبات JavaScript -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1420,7 +1421,7 @@ function loadRealMap() {
     }).addTo(worldMap);
     
     // إضافة علامات للدول (بيانات وهمية للعرض)
-    const countries = {{ geographic_data.countries|safe|default:"[]" }};
+    const countries = JSON.parse(document.getElementById('geo-countries').textContent || '[]');
     
     const markers = L.markerClusterGroup();
     

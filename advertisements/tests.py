@@ -65,7 +65,7 @@ class AdsTests(TestCase):
         self.assertIsNone(cache.get('kz_ad_slots'))
 
     def test_running_ad_records_impressions_and_clicks(self):
-        self.client.get(f'/ads/impression/{self.ad.id}/')
+        self.client.post(f'/ads/impression/{self.ad.id}/')
         resp = self.client.get(f'/ads/click/{self.ad.id}/')
         self.assertTrue(resp['Location'].startswith('https://example.test/'))
         self.ad.refresh_from_db()

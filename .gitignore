@@ -214,3 +214,6 @@ node_modules/
 
 # أسرار النشر (رابط Dokploy webhook)
 .deploy.env
+
+# Phase 0: static is built at image build time (collectstatic), never committed
+staticfiles/

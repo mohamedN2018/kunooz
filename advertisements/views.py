@@ -2,7 +2,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.utils.translation import gettext_lazy as _
-from django.http import JsonResponse, HttpResponse
+from django.http import Http404, JsonResponse, HttpResponse
 from django.db.models import Sum, Count, Q
 from django.utils import timezone
 from django.core.cache import cache
@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 from .models import Advertisement, AdPlacement
 from .forms import AdvertisementForm, AdPlacementForm
 from .utils import get_ad_analytics, clear_ad_cache, validate_ad_image, generate_ad_code
+import hashlib
 import logging
 
 logger = logging.getLogger(__name__)
@@ -56,58 +57,55 @@ def _is_bot(request):
     return bool(BOT_RE.search(request.META.get('HTTP_USER_AGENT', '')))
 
 
+def _seen_recently(kind, ad, request, seconds):
+    """true إذا سجّل نفس الزائر (IP + متصفح) نفس الإجراء على هذا الإعلان خلال المدة.
+
+    يمنع تضخيم العدّادات بإعادة الطلب. الـ cache الافتراضي لكل عملية (تقريبي)، ودقيق مع Redis.
+    """
+    from core.ratelimit import client_ip
+    ident = hashlib.sha256(('%s|%s' % (client_ip(request), request.META.get('HTTP_USER_AGENT', ''))).encode()).hexdigest()[:24]
+    return not cache.add('adseen:%s:%s:%s' % (kind, ad.uuid, ident), 1, seconds)
+
+
 @csrf_exempt  # sendBeacon من kz-ads.js لا يرسل CSRF؛ لا يغيّر إلا عدّاداً
+@require_POST
 def record_impression(request, ad_id):
-    """تسجيل ظهور الإعلان (يُستدعى عند رؤية الإعلان فعلاً في الشاشة)"""
-    if _is_bot(request) or request.user.is_staff:
+    """تسجيل ظهور الإعلان (يُستدعى من kz-ads.js عند رؤية الإعلان فعلاً). POST فقط، مرة لكل زائر/إعلان/يوم."""
+    ad = Advertisement.objects.filter(id=ad_id).first()
+    if ad is None:
+        return HttpResponse(status=404)
+    if _is_bot(request) or request.user.is_staff or not ad.is_active():
         return HttpResponse(status=204)
     try:
-        ad = get_object_or_404(Advertisement, id=ad_id)
-        
-        # التحقق من أن الإعلان نشط وفعال
-        if ad.is_active():
+        if not _seen_recently('imp', ad, request, 24 * 3600):
             ad.record_impression()
-            
-            # إرجاع صورة 1x1 شفافة لتعقب الظهور
-            response = HttpResponse(
-                b'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
-                content_type='image/gif'
-            )
-            response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
-            response['Pragma'] = 'no-cache'
-            response['Expires'] = '0'
-            return response
-        
-        return HttpResponse(status=404)
-    except Exception as e:
-        # تسجيل الخطأ وإرجاع استجابة فارغة
+    except Exception:
         logger.exception("Error recording impression %s", ad_id)
         return HttpResponse(status=500)
+    return HttpResponse(status=204)
+
 
 def record_click(request, ad_id):
-    """تسجيل نقرة على الإعلان"""
+    """تسجيل نقرة على الإعلان ثم التحويل لرابطه (نقرة واحدة لكل زائر/إعلان كل 10 دقائق)."""
+    ad = Advertisement.objects.filter(id=ad_id).first()
+    if ad is None:
+        raise Http404('إعلان غير موجود')
     try:
-        ad = get_object_or_404(Advertisement, id=ad_id)
-        
         # التحقق من أن الإعلان نشط وفعال
         if ad.is_active():
-            if not (_is_bot(request) or request.user.is_staff):
+            if not (_is_bot(request) or request.user.is_staff) and not _seen_recently('clk', ad, request, 600):
                 ad.record_click()
-            
+
             # إعادة توجيه إلى رابط الإعلان مع إضافة معلمات التتبع
             redirect_url = ad.link
-            if '?' in redirect_url:
-                redirect_url += f'&utm_source=ads&utm_medium=banner&utm_campaign={ad.id}'
-            else:
-                redirect_url += f'?utm_source=ads&utm_medium=banner&utm_campaign={ad.id}'
-            
+            sep = '&' if '?' in redirect_url else '?'
+            redirect_url += f'{sep}utm_source=ads&utm_medium=banner&utm_campaign={ad.id}'
             return redirect(redirect_url)
-        
+
         # إذا كان الإعلان غير نشط، إعادة توجيه إلى الصفحة الرئيسية
         messages.warning(request, _('هذا الإعلان لم يعد متاحاً'))
         return redirect('/')
-    except Exception as e:
-        # تسجيل الخطأ وإعادة التوجيه إلى الصفحة الرئيسية
+    except Exception:
         logger.exception("Error recording ad click %s", ad_id)
         messages.error(request, _('حدث خطأ أثناء معالجة طلبك'))
         return redirect('/')
@@ -732,7 +730,7 @@ def ad_json_feed(request, placement_code=None):
         elif ad.ad_type == 'text':
             content = ad.text_content
         elif ad.ad_type == 'html':
-            content = ad.html_code
+            content = ''  # لا نكشف كود HTML الخام في تغذية عامة
         elif ad.ad_type == 'video':
             content = ad.video_url
         else:
@@ -752,7 +750,6 @@ def ad_json_feed(request, placement_code=None):
             'placement': ad.placement.code,
             'target_blank': ad.target_blank,
             'nofollow': ad.nofollow,
-            'html_code': generate_ad_code(ad.ad_type, content, ad.link, ad.id),
         })
     
     return JsonResponse({

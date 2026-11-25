@@ -17,7 +17,7 @@
                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
                     <td class="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">{{ post.title|truncatechars:60 }}</td>
                     <td class="px-4 py-3 text-gray-600 dark:text-gray-300">{{ post.category.name }}</td>
-                    {% if show_author %}<td class="px-4 py-3 text-gray-600 dark:text-gray-300">{{ post.author.get_full_name|default:post.author.username }}</td>{% endif %}
+                    {% if show_author %}<td class="px-4 py-3 text-gray-600 dark:text-gray-300">{{ post.author_name }}</td>{% endif %}
                     <td class="px-4 py-3 text-center">
                         <span class="px-2 py-1 text-xs rounded
                             {% if post.status == 'published' %}bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300

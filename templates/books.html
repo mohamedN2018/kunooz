@@ -194,7 +194,7 @@
                     <!-- المؤلف -->
                     <div class="flex items-center text-gray-600 dark:text-gray-400 text-sm mb-3">
                         <i class="fas fa-user-edit ml-2 text-purple-500 dark:text-purple-400"></i>
-                        <span class="truncate">{{ post.author.get_full_name|default:post.author.username|truncatechars:20 }}</span>
+                        <span class="truncate">{{ post.author_name|truncatechars:20 }}</span>
                     </div>
                     
                     <!-- الوصف -->
@@ -374,7 +374,7 @@
                         <div class="mb-4">
                             <div class="text-sm text-gray-500 dark:text-gray-400 mb-1">
                                 <i class="fas fa-user-edit ml-2"></i> 
-                                المؤلف: {{ book.author.get_full_name|default:book.author.username }}
+                                المؤلف: {{ book.author_name }}
                             </div>
                             <div class="flex items-center space-x-4 text-sm text-gray-500 dark:text-gray-400">
                                 <div>

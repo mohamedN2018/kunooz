@@ -217,12 +217,12 @@
                              class="w-8 h-8 rounded-full object-cover ml-2 border border-gray-200 dark:border-gray-600">
                         {% else %}
                         <div class="w-8 h-8 bg-gradient-to-r from-blue-400 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-sm ml-2">
-                            {{ post.author.first_name|default:post.author.username|first|upper }}
+                            {{ post.author_initial }}
                         </div>
                         {% endif %}
                         <div class="flex-1">
                             <div class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                {{ post.author.get_full_name|default:post.author.username|truncatechars:15 }}
+                                {{ post.author_name|truncatechars:15 }}
                             </div>
                             <div class="text-xs text-gray-500 dark:text-gray-400">
                                 <i class="fas fa-calendar ml-1"></i>
@@ -392,7 +392,7 @@
                         <div class="mb-4">
                             <div class="text-sm text-gray-500 dark:text-gray-400 mb-1">
                                 <i class="fas fa-chalkboard-teacher ml-2"></i> 
-                                المدرب: {{ course.author.get_full_name|default:course.author.username }}
+                                المدرب: {{ course.author_name }}
                             </div>
                             <div class="flex items-center space-x-4 text-sm text-gray-500 dark:text-gray-400">
                                 <div>
