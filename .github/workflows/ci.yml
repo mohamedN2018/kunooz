@@ -114,7 +114,7 @@ jobs:
         run: |
           docker run -d --name kz -p 8080:80 --sysctl net.ipv4.ip_unprivileged_port_start=0 \
             -e MY_SECRET_KEY=ci-smoke-not-a-secret-0123456789abcdef -e LOCAL=True -e DEBUG=False \
-            -e SKIP_MIGRATE=True -e SECURE_COOKIES=False -e MAIN_DOMAIN=localhost kunooz:ci
+            -e SECURE_COOKIES=False -e MAIN_DOMAIN=localhost kunooz:ci
           for i in $(seq 1 30); do
             curl -fsS http://127.0.0.1:8080/health && break || sleep 2
           done
