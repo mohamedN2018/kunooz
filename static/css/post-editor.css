@@ -1,35 +1,109 @@
-/* محرر Jodit: خط الموقع وتنسيق مطابق لصفحة المنشور */
-.jodit-container:not(.jodit_inline) {
-    border-radius: 0.75rem;
-    overflow: hidden;
-    border-color: #d1d5db;
+/*
+ * محرر Jodit بهوية كنوز: كل الألوان من tokens الموقع (--kz-*) فيتبدل الفاتح/الداكن تلقائياً مع html.dark
+ * بلا أي JS، ونعيد توجيه متغيرات Jodit (--jd-*) إليها. (الصنف .jodit_theme_dark يُبدَّل أيضاً من post-editor.js.)
+ */
+html:root {
+    --jd-font-default: "Cairo Variable", Cairo, ui-sans-serif, system-ui, "Segoe UI", Tahoma, sans-serif;
+    --jd-font-size-default: 14px;
+    --jd-border-radius-default: .6rem;
+    --jd-color-text: var(--kz-ink, #222);
+    --jd-color-default: var(--kz-ink-2, #4c4c4c);
+    --jd-color-icon: var(--kz-ink-2, #4c4c4c);
+    --jd-color-text-icons: var(--kz-ink-2, #4c4c4c);
+    --jd-color-label: var(--kz-muted, #6b7280);
+    --jd-color-placeholder: var(--kz-muted, #6b7280);
+    --jd-color-border: var(--kz-line, #dadada);
+    --jd-color-border-dark: var(--kz-muted, #6b7280);
+    --jd-color-border-active: var(--kz-ring, #2563eb);
+    --jd-color-border-selected: var(--kz-ring, #2563eb);
+    --jd-color-separator: var(--kz-line, #dadada);
+    --jd-color-panel: var(--kz-raised, #f5f5f6);
+    --jd-color-background-default: var(--kz-surface, #fff);
+    --jd-color-background-light-gray: var(--kz-raised, #f5f5f6);
+    --jd-color-background-gray: var(--kz-line, #dadada);
+    --jd-color-background-gray-hover: var(--kz-raised, #f5f5f6);
+    --jd-color-background-button-hover: color-mix(in srgb, var(--kz-brand, #059669) 14%, var(--kz-surface, #fff));
+    --jd-color-background-button-hover-opacity30: color-mix(in srgb, var(--kz-brand, #059669) 10%, transparent);
+    --jd-color-button-background-hover: color-mix(in srgb, var(--kz-brand, #059669) 18%, var(--kz-surface, #fff));
+    --jd-color-button-background-hover-opacity40: color-mix(in srgb, var(--kz-brand, #059669) 12%, transparent);
+    --jd-color-button-background-hover-opacity60: color-mix(in srgb, var(--kz-brand, #059669) 16%, transparent);
+    --jd-color-background-active: var(--kz-brand-solid, #047857);
+    --jd-color-text-selection: var(--kz-on-brand, #fff);
+    --jd-color-background-selection: color-mix(in srgb, var(--kz-brand, #059669) 28%, var(--kz-surface, #fff));
+    --jd-color-background-selection-opacity50: color-mix(in srgb, var(--kz-brand, #059669) 28%, var(--kz-surface, #fff));
+    --jd-color-error: var(--kz-danger, #b91c1c);
+    --jd-popup-box-shadow: var(--kz-shadow-lg, 0 8px 24px rgb(0 0 0 / .18));
+    /* ثيم Jodit الداكن الأصلي يقرأ هذه المتغيرات: نوجّهها للـ tokens أيضاً فيتطابق الشكل مع/بدون الصنف */
+    --jd-dark-background-color: var(--kz-surface, #fff);
+    --jd-dark-background-darknes: var(--kz-plane, #f9f9f9);
+    --jd-dark-background-ligher: var(--kz-raised, #f5f5f6);
+    --jd-dark-border-color: var(--kz-line, #dadada);
+    --jd-dark-text-color: var(--kz-ink, #222);
+    --jd-dark-text-color-opacity80: var(--kz-ink-2, #4c4c4c);
+    --jd-dark-text-color-opacity50: var(--kz-muted, #6b7280);
+    --jd-dark-icon-color: var(--kz-ink-2, #4c4c4c);
+    --jd-dark-toolbar-color: var(--kz-raised, #f5f5f6);
+    --jd-dark-toolbar-seperator-color1: var(--kz-line, #dadada);
+    --jd-dark-toolbar-seperator-color2: var(--kz-line, #dadada);
+    --jd-dark-toolbar-seperator-color-opacity80: var(--kz-line, #dadada);
+    --jd-dark-toolbar-seperator-color3: var(--kz-line, #dadada);
+    --jd-dark-color-border-selected: var(--kz-ring, #2563eb);
 }
+html:root .jodit_theme_dark, html:root .jodit-dialog_theme_dark {
+    --jd-color-border: var(--kz-line, #dadada);
+    --jd-color-text: var(--kz-ink, #222);
+}
+
+/* الحاوية */
+.jodit-container:not(.jodit_inline) {
+    border: 1px solid var(--kz-line, #dadada);
+    border-radius: .85rem;
+    overflow: hidden;
+    background: var(--kz-surface, #fff);
+    color: var(--kz-ink, #222);
+    box-shadow: var(--kz-shadow, 0 1px 2px rgb(0 0 0 / .08));
+}
+.jodit-container:not(.jodit_inline):focus-within { border-color: var(--kz-ring, #2563eb); box-shadow: 0 0 0 3px color-mix(in srgb, var(--kz-ring, #2563eb) 24%, transparent); }
 .jodit-container,
 .jodit-container .jodit-toolbar-button__text,
 .jodit-container .jodit-ui-input__input,
 .jodit-popup,
 .jodit-dialog {
-    font-family: 'Cairo', sans-serif;
+    font-family: var(--jd-font-default);
 }
+.jodit-toolbar__box:not(:empty) { border-block-end: 1px solid var(--kz-line, #dadada); }
+.jodit-toolbar-editor-collection, .jodit-ui-group { background: transparent; }
+.jodit-status-bar { background: var(--kz-raised, #f5f5f6); color: var(--kz-muted, #6b7280); border-top: 1px solid var(--kz-line, #dadada); }
+.jodit-status-bar .jodit-status-bar__item, .jodit-status-bar .jodit-status-bar__item span { color: var(--kz-muted, #6b7280); }
+.jodit-workplace { background: var(--kz-surface, #fff); }
+.jodit-placeholder { color: var(--kz-muted, #6b7280) !important; }
+.jodit-popup__content, .jodit-dialog__panel { background: var(--kz-surface, #fff); color: var(--kz-ink, #222); border-color: var(--kz-line, #dadada); }
+.jodit-ui-input__input, .jodit-ui-select, .jodit-ui-textarea { background: var(--kz-surface, #fff); color: var(--kz-ink, #222); border-color: var(--kz-line, #dadada); }
+.jodit-source__mirror, .jodit-source textarea { background: var(--kz-plane, #f9f9f9); color: var(--kz-ink, #222); font-family: ui-monospace, "Cascadia Code", Consolas, monospace; direction: ltr; text-align: left; }
+
+/* منطقة الكتابة: نفس مظهر المقال (kz-prose) */
 .jodit-wysiwyg {
-    font-family: 'Cairo', sans-serif;
-    font-size: 16px;
-    line-height: 1.9;
+    font-family: var(--jd-font-default);
+    font-size: 17px;
+    line-height: 1.95;
+    color: var(--kz-ink-2, #4c4c4c);
+    background: var(--kz-surface, #fff);
     padding: 1rem 1.25rem !important;
 }
-.jodit-wysiwyg h2 { font-size: 1.5rem; font-weight: 700; margin: 1.2em 0 .5em; }
-.jodit-wysiwyg h3 { font-size: 1.25rem; font-weight: 700; margin: 1em 0 .4em; }
-.jodit-wysiwyg h4 { font-size: 1.1rem; font-weight: 700; margin: .8em 0 .3em; }
-.jodit-wysiwyg blockquote { border-right: 4px solid #3b82f6; padding: .5rem 1rem; margin: 1rem 0; background: #f8fafc; }
-.jodit-wysiwyg img { max-width: 100%; height: auto; border-radius: .5rem; }
+.jodit-wysiwyg h2 { font-size: 1.6rem; font-weight: 700; margin: 1.3em 0 .5em; color: var(--kz-ink, #222); }
+.jodit-wysiwyg h3 { font-size: 1.3rem; font-weight: 700; margin: 1.1em 0 .4em; color: var(--kz-ink, #222); }
+.jodit-wysiwyg h4 { font-size: 1.1rem; font-weight: 700; margin: .9em 0 .3em; color: var(--kz-ink, #222); }
+.jodit-wysiwyg a { color: var(--kz-accent, #2563eb); text-decoration: underline; text-underline-offset: 3px; }
+.jodit-wysiwyg blockquote { border-inline-start: 4px solid var(--kz-brand, #059669); padding: .75rem 1.1rem; margin: 1rem 0; background: var(--kz-raised, #f5f5f6); color: var(--kz-ink, #222); border-radius: .6rem; }
+.jodit-wysiwyg img { max-width: 100%; height: auto; border-radius: .6rem; }
 .jodit-wysiwyg table { border-collapse: collapse; width: 100%; }
-.jodit-wysiwyg td, .jodit-wysiwyg th { border: 1px solid #d1d5db; padding: .4rem .6rem; }
-.jodit-wysiwyg ul { list-style: disc; padding-right: 1.5rem; }
-.jodit-wysiwyg ol { list-style: decimal; padding-right: 1.5rem; }
-
-.dark .jodit-container:not(.jodit_inline) { border-color: #4b5563; }
-.dark .jodit-wysiwyg blockquote { background: #1f2937; }
-.dark .jodit-wysiwyg td, .dark .jodit-wysiwyg th { border-color: #4b5563; }
+.jodit-wysiwyg td, .jodit-wysiwyg th { border: 1px solid var(--kz-line, #dadada); padding: .45rem .7rem; }
+.jodit-wysiwyg th { background: var(--kz-raised, #f5f5f6); color: var(--kz-ink, #222); }
+.jodit-wysiwyg ul { list-style: disc; padding-inline-start: 1.5rem; }
+.jodit-wysiwyg ol { list-style: decimal; padding-inline-start: 1.5rem; }
+.jodit-wysiwyg pre { direction: ltr; text-align: left; background: var(--kz-plane, #f9f9f9); color: var(--kz-ink, #222); padding: .9rem 1.1rem; border-radius: .7rem; overflow-x: auto; }
+.jodit-wysiwyg code { direction: ltr; unicode-bidi: isolate; background: var(--kz-raised, #f5f5f6); padding: .1em .4em; border-radius: .35rem; }
+.jodit-wysiwyg hr { border: 0; border-top: 1px solid var(--kz-line, #dadada); }
 
 /* داخل لوحة Django Admin */
 .form-row .jodit-container, .form-group .jodit-container { max-width: 100%; }

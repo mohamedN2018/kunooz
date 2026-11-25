@@ -1,217 +1,72 @@
-{% extends 'base.html' %}
-{% load static %}
+{% extends "layouts/app.html" %}{% load ui %}
+{% block title %}منشوراتي - كنوز{% endblock %}
+{% block app_title %}منشوراتي{% endblock %}
+{% block app_lead %}{{ total_posts }} منشور — أدر مسوداتك وما نشرته{% endblock %}
+{% block app_actions %}<a href="{% url 'create_post' %}" class="kz-btn kz-btn-primary">{% icon "plus" %}منشور جديد</a>{% endblock %}
 
-{% block title %}منشوراتي{% endblock %}
+{% block app_body %}
+{% url 'create_post' as create_url %}
+<nav aria-label="تصفية المنشورات حسب الحالة" class="flex flex-wrap gap-2">
+    <a href="{% url 'my_posts' %}" class="kz-chip" {% if not active_status %}aria-current="true"{% endif %}>الكل <span class="kz-num text-muted">{{ total_posts }}</span></a>
+    <a href="?status=published" class="kz-chip" {% if active_status == 'published' %}aria-current="true"{% endif %}>منشورة <span class="kz-num text-muted">{{ published_posts }}</span></a>
+    <a href="?status=draft" class="kz-chip" {% if active_status == 'draft' %}aria-current="true"{% endif %}>مسودات <span class="kz-num text-muted">{{ draft_posts }}</span></a>
+    <a href="?status=review" class="kz-chip" {% if active_status == 'review' %}aria-current="true"{% endif %}>قيد المراجعة <span class="kz-num text-muted">{{ review_posts }}</span></a>
+    <a href="?status=archived" class="kz-chip" {% if active_status == 'archived' %}aria-current="true"{% endif %}>مؤرشفة <span class="kz-num text-muted">{{ archived_posts }}</span></a>
+</nav>
 
-{% block content %}
-<div class="container mx-auto px-4 py-8">
-    <!-- العنوان والإحصاءات -->
-    <div class="mb-8">
-        <h1 class="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-4">
-            <i class="fas fa-newspaper ml-2"></i>
-            منشوراتي
-        </h1>
-        
-        <!-- إحصاءات سريعة -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-            <div class="bg-white dark:bg-gray-800 rounded-lg p-4 shadow dark-mode-transition">
-                <div class="flex items-center">
-                    <div class="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center ml-3">
-                        <i class="fas fa-file-alt text-blue-600 dark:text-blue-400"></i>
-                    </div>
-                    <div>
-                        <p class="text-gray-500 dark:text-gray-400 text-sm">إجمالي المنشورات</p>
-                        <p class="text-2xl font-bold text-gray-800 dark:text-gray-100">{{ total_posts }}</p>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="bg-white dark:bg-gray-800 rounded-lg p-4 shadow dark-mode-transition">
-                <div class="flex items-center">
-                    <div class="w-12 h-12 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center ml-3">
-                        <i class="fas fa-check-circle text-green-600 dark:text-green-400"></i>
-                    </div>
-                    <div>
-                        <p class="text-gray-500 dark:text-gray-400 text-sm">منشور</p>
-                        <p class="text-2xl font-bold text-gray-800 dark:text-gray-100">{{ published_posts }}</p>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="bg-white dark:bg-gray-800 rounded-lg p-4 shadow dark-mode-transition">
-                <div class="flex items-center">
-                    <div class="w-12 h-12 bg-yellow-100 dark:bg-yellow-900/30 rounded-full flex items-center justify-center ml-3">
-                        <i class="fas fa-pencil-alt text-yellow-600 dark:text-yellow-400"></i>
-                    </div>
-                    <div>
-                        <p class="text-gray-500 dark:text-gray-400 text-sm">مسودة</p>
-                        <p class="text-2xl font-bold text-gray-800 dark:text-gray-100">{{ draft_posts }}</p>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="bg-white dark:bg-gray-800 rounded-lg p-4 shadow dark-mode-transition">
-                <div class="flex items-center">
-                    <div class="w-12 h-12 bg-purple-100 dark:bg-purple-900/30 rounded-full flex items-center justify-center ml-3">
-                        <i class="fas fa-archive text-purple-600 dark:text-purple-400"></i>
-                    </div>
-                    <div>
-                        <p class="text-gray-500 dark:text-gray-400 text-sm">مؤرشف</p>
-                        <p class="text-2xl font-bold text-gray-800 dark:text-gray-100">{{ archived_posts }}</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- زر إنشاء جديد -->
-        <div class="flex justify-between items-center mb-6">
-            <div></div>
-            <a href="{% url 'create_post' %}" 
-               class="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white font-medium rounded-lg hover:opacity-90 transition flex items-center">
-                <i class="fas fa-plus ml-2"></i>
-                إنشاء منشور جديد
-            </a>
-        </div>
-    </div>
-    
-    <!-- قائمة المنشورات -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden dark-mode-transition">
-        <!-- رأس الجدول -->
-        <div class="overflow-x-auto">
-            <table class="w-full">
-                <thead class="bg-gray-50 dark:bg-gray-700">
-                    <tr>
-                        <th class="py-4 px-6 text-right text-gray-600 dark:text-gray-300 font-semibold">العنوان</th>
-                        <th class="py-4 px-6 text-right text-gray-600 dark:text-gray-300 font-semibold">الفئة</th>
-                        <th class="py-4 px-6 text-right text-gray-600 dark:text-gray-300 font-semibold">الحالة</th>
-                        <th class="py-4 px-6 text-right text-gray-600 dark:text-gray-300 font-semibold">المشاهدات</th>
-                        <th class="py-4 px-6 text-right text-gray-600 dark:text-gray-300 font-semibold">التاريخ</th>
-                        <th class="py-4 px-6 text-right text-gray-600 dark:text-gray-300 font-semibold">الإجراءات</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                    {% if posts %}
-                        {% for post in posts %}
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors duration-200">
-                            <td class="py-4 px-6">
-                                <a href="{% url 'post_detail' post.slug %}" 
-                                   class="font-medium text-gray-800 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200">
-                                    {{ post.title|truncatechars:50 }}
-                                </a>
-                            </td>
-                            <td class="py-4 px-6">
-                                <span class="px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-sm rounded-full">
-                                    {{ post.category.name }}
-                                </span>
-                            </td>
-                            <td class="py-4 px-6">
-                                <span class="px-3 py-1 text-sm rounded-full 
-                                    {% if post.status == 'published' %}
-                                        bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400
-                                    {% elif post.status == 'draft' %}
-                                        bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400
-                                    {% elif post.status == 'archived' %}
-                                        bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400
-                                    {% else %}
-                                        bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400
-                                    {% endif %}">
-                                    {{ post.get_status_display }}
-                                </span>
-                            </td>
-                            <td class="py-4 px-6 text-gray-600 dark:text-gray-400">
-                                <div class="flex items-center">
-                                    <i class="fas fa-eye ml-2 text-gray-400"></i>
-                                    {{ post.views }}
-                                </div>
-                            </td>
-                            <td class="py-4 px-6 text-gray-600 dark:text-gray-400">
-                                {{ post.created_at|date:"Y/m/d" }}
-                            </td>
-                            <td class="py-4 px-6">
-                                <div class="flex items-center justify-end gap-2">
-                                    <a href="{% url 'post_detail' post.slug %}" 
-                                       class="p-2 text-gray-600 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200"
-                                       title="عرض">
-                                        <i class="fas fa-eye"></i>
-                                    </a>
-                                    <a href="{% url 'edit_post' post.id %}" 
-                                       class="p-2 text-gray-600 dark:text-gray-400 hover:text-green-600 dark:hover:text-green-400 transition-colors duration-200"
-                                       title="تعديل">
-                                        <i class="fas fa-edit"></i>
-                                    </a>
-                                    {% if post.status != 'archived' %}
-                                    <form method="POST" action="{% url 'delete_post' post.id %}" class="inline">
-                                        {% csrf_token %}
-                                        <button type="submit" 
-                                                onclick="return confirm('هل أنت متأكد من حذف هذا المنشور؟')"
-                                                class="p-2 text-gray-600 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors duration-200"
-                                                title="حذف">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
-                                    </form>
-                                    {% endif %}
-                                </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    {% else %}
-                        <tr>
-                            <td colspan="6" class="py-12 text-center">
-                                <div class="w-24 h-24 bg-gradient-to-r from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-800 rounded-full flex items-center justify-center mx-auto mb-6">
-                                    <i class="fas fa-newspaper text-gray-400 dark:text-gray-500 text-3xl"></i>
-                                </div>
-                                <h4 class="text-xl font-bold text-gray-700 dark:text-gray-300 mb-2">لا توجد منشورات بعد</h4>
-                                <p class="text-gray-600 dark:text-gray-400 mb-6">ابدأ بنشر أول منشور لك ومشاركة المعرفة مع الآخرين</p>
-                                <a href="{% url 'create_post' %}" 
-                                   class="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white font-medium rounded-lg hover:opacity-90 transition">
-                                    <i class="fas fa-plus ml-2"></i>
-                                    ابدأ بنشر أول منشور
-                                </a>
-                            </td>
-                        </tr>
-                    {% endif %}
-                </tbody>
-            </table>
-        </div>
-        
-        <!-- الترقيم -->
-        {% if posts.paginator.num_pages > 1 %}
-        <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
-            <div class="flex justify-between items-center">
-                <p class="text-gray-600 dark:text-gray-400 text-sm">
-                    عرض {{ posts.start_index }} - {{ posts.end_index }} من إجمالي {{ posts.paginator.count }}
-                </p>
-                <nav class="flex items-center gap-2">
-                    {% if posts.has_previous %}
-                    <a href="?page={{ posts.previous_page_number }}" 
-                       class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition dark-mode-transition">
-                        <i class="fas fa-chevron-right"></i>
-                        السابق
-                    </a>
-                    {% endif %}
-                    
-                    {% for num in posts.paginator.page_range %}
-                        {% if posts.number == num %}
-                        <span class="px-4 py-2 bg-blue-600 text-white rounded-lg">{{ num }}</span>
-                        {% elif num > posts.number|add:'-3' and num < posts.number|add:'3' %}
-                        <a href="?page={{ num }}" 
-                           class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition dark-mode-transition">
-                            {{ num }}
-                        </a>
+{% if posts %}
+<div class="kz-table-wrap">
+    <table class="kz-table kz-table-stack">
+        <caption class="sr-only">قائمة منشوراتي</caption>
+        <thead>
+            <tr>
+                <th scope="col">العنوان</th>
+                <th scope="col">القسم</th>
+                <th scope="col">الحالة</th>
+                <th scope="col">المشاهدات</th>
+                <th scope="col">التاريخ</th>
+                <th scope="col">إجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for post in posts %}
+            <tr>
+                <td data-label="العنوان" class="font-bold max-w-sm"><a href="{% url 'edit_post' post.id %}" class="hover:text-brand line-clamp-2" dir="auto">{{ post.title }}</a></td>
+                <td data-label="القسم" class="text-ink-2">{{ post.category.name }}</td>
+                <td data-label="الحالة">
+                    {% if post.is_scheduled %}<span class="kz-badge kz-badge-info">{% icon "clock" %}مجدول {{ post.publish_date|date:"Y-m-d H:i" }}</span>
+                    {% elif post.status == 'published' %}<span class="kz-badge kz-badge-success">منشور</span>
+                    {% elif post.status == 'draft' %}<span class="kz-badge kz-badge-warning">مسودة</span>
+                    {% elif post.status == 'review' %}<span class="kz-badge kz-badge-info">قيد المراجعة</span>
+                    {% else %}<span class="kz-badge">{{ post.get_status_display }}</span>{% endif %}
+                </td>
+                <td data-label="المشاهدات" class="kz-num">{{ post.views }}</td>
+                <td data-label="التاريخ" class="text-muted kz-num whitespace-nowrap">{{ post.created_at|date:"Y-m-d" }}</td>
+                <td data-label="إجراءات">
+                    <div class="flex items-center gap-1.5 justify-end">
+                        <a href="{% url 'edit_post' post.id %}" class="kz-btn kz-btn-secondary kz-btn-sm">{% icon "edit" %}تعديل</a>
+                        {% if post.status == 'published' and not post.is_scheduled %}
+                        <a href="{% url 'post_detail' post.slug %}" class="kz-btn kz-btn-ghost kz-btn-sm" target="_blank" rel="noopener">{% icon "external" %}عرض</a>
+                        {% else %}
+                        <a href="{% url 'post_preview' post.id %}" class="kz-btn kz-btn-ghost kz-btn-sm" target="_blank" rel="noopener">{% icon "eye" %}معاينة</a>
                         {% endif %}
-                    {% endfor %}
-                    
-                    {% if posts.has_next %}
-                    <a href="?page={{ posts.next_page_number }}" 
-                       class="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition dark-mode-transition">
-                        التالي
-                        <i class="fas fa-chevron-left"></i>
-                    </a>
-                    {% endif %}
-                </nav>
-            </div>
-        </div>
-        {% endif %}
-    </div>
+                        <form method="post" action="{% url 'delete_post' post.id %}" data-confirm="حذف «{{ post.title|truncatechars:40 }}» نهائياً؟ لا يمكن التراجع.">
+                            {% csrf_token %}
+                            <button type="submit" class="kz-btn kz-btn-danger kz-btn-sm kz-btn-icon" aria-label="حذف المنشور «{{ post.title|truncatechars:40 }}»">{% icon "trash" %}</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
 </div>
+{% include "components/pagination.html" with page_obj=posts %}
+{% else %}
+{% if active_status %}
+{% include "components/empty_state.html" with title="لا توجد منشورات بهذه الحالة" text="جرّب حالة أخرى أو ابدأ منشوراً جديداً." icon="file-text" cta_url=create_url cta_label="منشور جديد" %}
+{% else %}
+{% include "components/empty_state.html" with title="لم تكتب أي منشور بعد" text="ابدأ بمسودة أولى — يمكنك حفظها ومراجعتها قبل النشر." icon="edit" cta_url=create_url cta_label="اكتب منشورك الأول" %}
+{% endif %}
+{% endif %}
 {% endblock %}

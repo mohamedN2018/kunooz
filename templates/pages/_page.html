@@ -1,20 +1,23 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load ui %}
+{% comment %}
+هيكل الصفحات الثابتة (من نحن، الخصوصية، الشروط، أعلن معنا، تواصل). الإعلانات معطّلة هنا.
+الكتل: page_eyebrow، page_title، page_lead، page_width (عرض الرأس)، page_body_width (عرض الجسم)، page_body، page_entry (مدخل JS اختياري).
+{% endcomment %}
+{% block scene %}ambient{% endblock %}
 {% block ad_header %}{% endblock %}{% block ad_footer %}{% endblock %}
 {% block content %}
-<section class="bg-gradient-to-l from-blue-600 to-emerald-600 text-white py-12">
-    <div class="max-w-3xl mx-auto px-4">
-        <h1 class="text-3xl md:text-4xl font-bold">{% block page_title %}{% endblock %}</h1>
-        {% block page_lead %}{% endblock %}
+<header class="kz-pagehead">
+    <div class="kz-container">
+        <div class="mx-auto {% block page_width %}max-w-3xl{% endblock %}">
+            <p class="kz-eyebrow mb-3" data-reveal="fade">{% block page_eyebrow %}{% endblock %}</p>
+            <h1 class="text-3xl md:text-5xl font-extrabold leading-tight" data-reveal>{% block page_title %}{% endblock %}</h1>
+            {% block page_lead %}{% endblock %}
+        </div>
+    </div>
+</header>
+<section class="kz-container pb-16 md:pb-24">
+    <div class="mx-auto {% block page_body_width %}max-w-3xl{% endblock %}">
+        {% block page_body %}{% endblock %}
     </div>
 </section>
-<article class="max-w-3xl mx-auto px-4 py-10 text-gray-700 dark:text-gray-300 leading-loose space-y-5 page-body">
-    {% block page_body %}{% endblock %}
-</article>
-<style>
-    .page-body h2 { font-size: 1.35rem; font-weight: 700; color: inherit; margin-top: 2rem; }
-    .page-body h2 { color: #1f2937; } .dark .page-body h2 { color: #f3f4f6; }
-    .page-body ul { list-style: disc; padding-right: 1.5rem; }
-    .page-body a { color: #2563eb; text-decoration: underline; }
-    .dark .page-body a { color: #93c5fd; }
-</style>
 {% endblock %}

@@ -1,45 +1,88 @@
-{% extends "pages/_page.html" %}
+{% extends "pages/_page.html" %}{% load ui %}
 {% block title %}أعلن معنا - {{ site.site_name|default:"كنوز" }}{% endblock %}
 {% block meta_description %}أعلن على {{ site.site_name|default:"كنوز" }} ووصل إلى جمهور عربي مهتم بالتعلم والكورسات والمنح.{% endblock %}
+{% block page_eyebrow %}{% icon "megaphone" %}للمعلنين{% endblock %}
 {% block page_title %}أعلن معنا{% endblock %}
-{% block page_lead %}<p class="mt-2 opacity-90">وصّل رسالتك لجمهور عربي يبحث عن التعلم والكورسات والمنح والكتب.</p>{% endblock %}
+{% block page_lead %}<p class="mt-3 text-lg text-ink-2 max-w-2xl" data-reveal style="--i:1">وصّل رسالتك لجمهور عربي يبحث عن التعلم والكورسات والمنح والكتب.</p>{% endblock %}
+{% block page_width %}max-w-5xl{% endblock %}
+{% block page_body_width %}max-w-5xl{% endblock %}
 {% block page_body %}
-    <h2>جمهورنا (آخر 30 يوماً)</h2>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 not-prose">
-        <div class="rounded-xl border border-gray-200 dark:border-gray-700 p-4 text-center"><div class="text-2xl font-bold text-gray-900 dark:text-white">{{ monthly_unique }}</div><div class="text-sm">زائر فريد</div></div>
-        <div class="rounded-xl border border-gray-200 dark:border-gray-700 p-4 text-center"><div class="text-2xl font-bold text-gray-900 dark:text-white">{{ monthly_visits }}</div><div class="text-sm">زيارة</div></div>
-        <div class="rounded-xl border border-gray-200 dark:border-gray-700 p-4 text-center"><div class="text-2xl font-bold text-gray-900 dark:text-white">{{ monthly_pageviews }}</div><div class="text-sm">مشاهدة صفحة</div></div>
-        <div class="rounded-xl border border-gray-200 dark:border-gray-700 p-4 text-center"><div class="text-2xl font-bold text-gray-900 dark:text-white">{{ posts_count }}</div><div class="text-sm">منشور</div></div>
+<div class="grid gap-10">
+    {# ===== جمهورنا: أرقام حقيقية من التحليلات (بدون البوتات) ===== #}
+    <section aria-labelledby="ad-audience">
+        <h2 id="ad-audience" class="text-2xl font-extrabold mb-4">جمهورنا (آخر 30 يوماً)</h2>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" data-reveal-group>
+            <div data-reveal>{% include "components/stat_card.html" with label="زائر فريد" value=monthly_unique icon="users" section="courses" count=True %}</div>
+            <div data-reveal style="--i:1">{% include "components/stat_card.html" with label="زيارة" value=monthly_visits icon="activity" section="articles" count=True %}</div>
+            <div data-reveal style="--i:2">{% include "components/stat_card.html" with label="مشاهدة صفحة" value=monthly_pageviews icon="eye" section="grants" count=True %}</div>
+            <div data-reveal style="--i:3">{% include "components/stat_card.html" with label="منشور" value=posts_count icon="file-text" section="books" count=True %}</div>
+        </div>
+        <p class="mt-3 text-sm text-muted">الأرقام محسوبة تلقائياً من إحصائيات الموقع (بدون البوتات).</p>
+    </section>
+
+    {# ===== الأماكن المتاحة ===== #}
+    <section aria-labelledby="ad-placements">
+        <h2 id="ad-placements" class="text-2xl font-extrabold mb-4">الأماكن المتاحة</h2>
+        <div class="kz-table-wrap">
+            <table class="kz-table kz-table-stack kz-table-kv">
+                <caption class="sr-only">الأماكن الإعلانية المتاحة ومقاساتها</caption>
+                <thead><tr><th scope="col">المكان</th><th scope="col">المقاس (بكسل)</th><th scope="col">الوصف</th></tr></thead>
+                <tbody>
+                    {% for p in placements %}
+                    <tr>
+                        <td data-label="المكان" class="font-bold"><span class="kz-cell">{{ p.name }}</span></td>
+                        <td data-label="المقاس" class="whitespace-nowrap"><span class="kz-cell"><bdi dir="ltr" class="kz-num">{{ p.width }}×{{ p.height }}</bdi></span></td>
+                        <td data-label="الوصف" class="text-ink-2"><span class="kz-cell">{{ p.description }}</span></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3" class="text-center text-muted !py-8">سيتم إعلان الأماكن قريباً.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    {# ===== أنواع الإعلانات ===== #}
+    <section aria-labelledby="ad-types">
+        <h2 id="ad-types" class="text-2xl font-extrabold mb-4">أنواع الإعلانات</h2>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-reveal-group>
+            <div class="kz-card kz-card-pad" data-reveal data-section="courses">
+                <span class="grid place-items-center size-11 rounded-xl mb-3" style="background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c-ink)">{% icon "image" %}</span>
+                <h3 class="text-lg">بانر صورة</h3>
+                <p class="text-ink-2 text-sm mt-1">JPG أو PNG أو WEBP بالمقاس المناسب للمكان.</p>
+            </div>
+            <div class="kz-card kz-card-pad" data-reveal style="--i:1" data-section="articles">
+                <span class="grid place-items-center size-11 rounded-xl mb-3" style="background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c-ink)">{% icon "text" %}</span>
+                <h3 class="text-lg">إعلان نصي</h3>
+                <p class="text-ink-2 text-sm mt-1">عنوان وسطران ورابط.</p>
+            </div>
+            <div class="kz-card kz-card-pad" data-reveal style="--i:2" data-section="grants">
+                <span class="grid place-items-center size-11 rounded-xl mb-3" style="background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c-ink)">{% icon "youtube" %}</span>
+                <h3 class="text-lg">فيديو</h3>
+                <p class="text-ink-2 text-sm mt-1">فيديو من YouTube مع زر دعوة للإجراء.</p>
+            </div>
+            <div class="kz-card kz-card-pad" data-reveal style="--i:3" data-section="books">
+                <span class="grid place-items-center size-11 rounded-xl mb-3" style="background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c-ink)">{% icon "chart" %}</span>
+                <h3 class="text-lg">تقرير الأداء</h3>
+                <p class="text-ink-2 text-sm mt-1">نوفر للمعلن تقريراً بعدد مرات الظهور والنقرات يوماً بيوم.</p>
+            </div>
+        </div>
+    </section>
+
+    <div class="grid gap-4 lg:grid-cols-2">
+        <section class="kz-card kz-card-pad" aria-labelledby="ad-policy">
+            <h2 id="ad-policy" class="text-xl font-extrabold mb-2 flex items-center gap-2">{% icon "shield" %}سياسة الإعلانات</h2>
+            <p class="text-ink-2">نقبل الإعلانات المناسبة لجمهور تعليمي. كل إعلان موسوم بكلمة «إعلان»، ونرفض المحتوى المضلل أو غير اللائق.</p>
+        </section>
+        <section class="kz-card kz-glass kz-card-pad" aria-labelledby="ad-book">
+            <h2 id="ad-book" class="text-xl font-extrabold mb-2 flex items-center gap-2">{% icon "mail" %}للحجز</h2>
+            {% if site.contact_email %}
+            <p class="text-ink-2">راسلنا على <a class="text-brand underline underline-offset-4" href="mailto:{{ site.contact_email }}?subject={{ 'طلب إعلان'|urlencode }}"><bdi dir="ltr">{{ site.contact_email }}</bdi></a> مع المكان المطلوب ومدة الحملة.</p>
+            {% else %}
+            <p class="text-ink-2">راسلنا عبر صفحة التواصل مع المكان المطلوب ومدة الحملة.</p>
+            {% endif %}
+            <p class="mt-4"><a href="{% url 'contact' %}" class="kz-btn kz-btn-primary">{% icon "send" "kz-icon-dir" %}تواصل معنا</a></p>
+        </section>
     </div>
-    <p class="text-sm">الأرقام محسوبة تلقائياً من إحصائيات الموقع (بدون البوتات).</p>
-
-    <h2>الأماكن المتاحة</h2>
-    <div class="overflow-x-auto">
-        <table class="min-w-full text-sm border border-gray-200 dark:border-gray-700 rounded-lg">
-            <thead class="bg-gray-50 dark:bg-gray-800"><tr><th scope="col" class="p-2 text-right">المكان</th><th scope="col" class="p-2 text-right">المقاس</th><th scope="col" class="p-2 text-right">الوصف</th></tr></thead>
-            <tbody>
-                {% for p in placements %}
-                <tr class="border-t border-gray-200 dark:border-gray-700"><td class="p-2 font-medium">{{ p.name }}</td><td class="p-2 whitespace-nowrap" dir="ltr">{{ p.width }}×{{ p.height }}</td><td class="p-2">{{ p.description }}</td></tr>
-                {% empty %}
-                <tr><td colspan="3" class="p-4 text-center">سيتم إعلان الأماكن قريباً.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-
-    <h2>أنواع الإعلانات</h2>
-    <ul>
-        <li>بانر صورة (JPG/PNG/WEBP) بالمقاس المناسب للمكان.</li>
-        <li>إعلان نصي: عنوان وسطرين ورابط.</li>
-        <li>فيديو من YouTube.</li>
-        <li>نوفر للمعلن تقريراً بعدد مرات الظهور والنقرات يوماً بيوم.</li>
-    </ul>
-
-    <h2>سياسة الإعلانات</h2>
-    <p>نقبل الإعلانات المناسبة لجمهور تعليمي. كل إعلان موسوم بكلمة "إعلان"، ونرفض المحتوى المضلل أو غير اللائق.</p>
-
-    {% if site.contact_email %}
-    <h2>للحجز</h2>
-    <p>راسلنا على <a href="mailto:{{ site.contact_email }}?subject={{ 'طلب إعلان'|urlencode }}">{{ site.contact_email }}</a> مع المكان المطلوب ومدة الحملة.</p>
-    {% endif %}
+</div>
 {% endblock %}

@@ -32,7 +32,7 @@ class PostAdmin(admin.ModelAdmin):
         'publish_date',
         'views',
     )
-    list_filter = ('status', 'category', 'tags', 'publish_date', 'created_at')
+    list_filter = ('status', 'category', 'subtype', 'tags', 'publish_date', 'created_at')
     list_select_related = ('category', 'author')  # عمودا الفئة والمؤلف بدون استعلام لكل صف
     filter_horizontal = ('tags',)
     search_fields = ('title', 'content', 'excerpt')
@@ -64,6 +64,7 @@ class PostAdmin(admin.ModelAdmin):
                 'link',
                 'link_delay',
                 'tags',
+                'subtype',
                 'deadline',
             )
         }),
@@ -175,10 +176,9 @@ class PostRevisionAdmin(admin.ModelAdmin):
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ('name', 'category_type', 'get_icon', 'post_count', 'created_at')
+    list_display = ('name', 'slug', 'category_type', 'get_icon', 'post_count', 'created_at')
     list_filter = ('category_type', 'created_at')
-    search_fields = ('name', 'description')
-    prepopulated_fields = {}  # لا يوجد حقل slug في النموذج
+    search_fields = ('name', 'slug', 'description')
 
     def get_icon(self, obj):
         if obj.icon:

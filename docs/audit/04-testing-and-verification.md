@@ -10,7 +10,7 @@ $env:MY_SECRET_KEY = "<أي قيمة طويلة للتطوير>"; $env:LOCAL = "
 ملاحظة: Python 3.14.0a1 المثبت على الجهاز إصدار تجريبي قديم وبه خلل في `urljoin` يكسر كل روابط static/media — لا تستخدمه للمشروع.
 
 ## الاختبارات الآلية
-`python manage.py test core` → **24 اختبار، كلها ناجحة** (قاعدة بيانات اختبار معزولة).
+`python manage.py test core advertisements analytics` → **348 اختبار، كلها ناجحة** (كان 24 وقت كتابة هذا الملف؛ + 97 اختبار Playwright في `frontend/e2e`: smoke + a11y/axe + بدون JS + reduced-motion) (قاعدة بيانات اختبار معزولة).
 قبل التعديلات: لم يكن يوجد أي اختبار.
 
 | المجموعة | ما تغطيه |

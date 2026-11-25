@@ -1,8 +1,8 @@
 #!/bin/sh
 # يعمل تلقائياً عند كل تشغيل للحاوية (بعد كل نشر من Dokploy):
 #   1) انتظار قاعدة البيانات
-#   2) نسخة احتياطية JSON (فقط إذا كان هناك migrations جديدة)
-#   3) migrate
+#   2) فحص Django (أي خطأ إعدادات يظهر بوضوح بدل أن يُفسَّر كأنه migrations ناقصة)
+#   3) نسخة احتياطية (pg_dump) فقط إذا كانت هناك migrations جديدة، ثم migrate
 #   4) نسخ الصور الموجودة في git إلى الـ volume الدائم (بدون الكتابة فوق أي صورة موجودة)
 #   5) تشغيل gunicorn
 set -e
@@ -23,9 +23,15 @@ if [ "${LOCAL:-True}" = "False" ] && [ -n "$DB_HOST" ]; then
 fi
 
 if [ "${SKIP_MIGRATE:-False}" != "True" ]; then
+    if ! python manage.py check --fail-level ERROR; then
+        log "خطأ: فشل فحص Django (راجع الرسالة أعلاه) — لن يبدأ الخادم"
+        exit 1
+    fi
+
+    # migrate --check يخرج بـ 1 فقط عند وجود migrations غير مطبقة (الأخطاء الأخرى أُمسكت بالفحص السابق)
     if ! python manage.py migrate --check >/dev/null 2>&1; then
         log "توجد migrations جديدة → نسخة احتياطية كاملة لقاعدة البيانات قبل التطبيق"
-        if python scripts/backup_db.py /s3files/backups --keep 10; then
+        if sh scripts/backup_db.sh /s3files/backups "${BACKUP_KEEP:-10}"; then
             log "تم حفظ النسخة الاحتياطية في /s3files/backups"
         else
             log "خطأ: فشلت النسخة الاحتياطية — لن تُطبَّق migrations (SKIP_BACKUP=True لتجاوز ذلك عمداً)"

@@ -1,0 +1,85 @@
+{% extends "base.html" %}{% load ui ad_tags sections %}{% comment %}
+الهيكل الموحّد لصفحات القوائم: الأقسام الأربعة + الفئة + الكاتب + الوسم.
+السياق: section (courses|articles|grants|books|'')، title، posts (page_obj)، stats [{label,value,icon}]، active_filters، current_sort.
+الكتل: page_title، meta_description، pagehead، search_placeholder، filter_fields (حقول النموذج)، chips، featured،
+        results_title، add_label، empty، after_results.
+{% endcomment %}
+{% block title %}{% block page_title %}{{ title }}{% endblock %} — {{ url_media.site_name|default:"كنوز" }}{% endblock %}
+{% block meta_description %}{{ title }} على {{ url_media.site_name|default:"كنوز" }}: {{ url_media.site_description|default:"كورسات، مقالات، منح وتدريبات، كتب وملخصات" }}{% endblock %}
+{% block og_title %}{{ title }} — {{ url_media.site_name|default:"كنوز" }}{% endblock %}
+{% block scene %}{{ section|default:"ambient" }}{% endblock %}
+{% block page_entry %}{% vite_asset 'section' %}{% endblock %}
+
+{% block content %}
+<div {% if section %}data-section="{{ section }}"{% endif %}>
+{% block pagehead %}{% include "components/pagehead.html" with title=title section=section %}{% endblock %}
+
+{% if stats %}{% if posts or active_filters %}
+<section class="kz-container mb-8" aria-label="أرقام {{ title }}">
+    <div class="kz-statrow" data-reveal-group>
+        {% for s in stats %}{% include "components/stat_card.html" with label=s.label value=s.value icon=s.icon section=section count=True %}{% endfor %}
+    </div>
+</section>
+{% endif %}{% endif %}
+
+{% block filterbar %}{% if posts or active_filters %}
+<section class="kz-container mb-8" aria-label="البحث والتصفية">
+    <div class="kz-card kz-card-pad kz-filterbar">
+        <form action="{% url 'search' %}" method="get" role="search" class="kz-field-icon kz-filterbar__search">
+            <label for="sec-q" class="sr-only">{% block search_label %}ابحث في {{ title }}{% endblock %}</label>
+            {% icon "search" %}
+            <input id="sec-q" class="kz-input pe-24" type="search" name="q" maxlength="100" placeholder="{% block search_placeholder %}ابحث...{% endblock %}" autocomplete="off" enterkeyhint="search">
+            {% if section %}<input type="hidden" name="category" value="{{ section }}">{% endif %}
+            <button type="submit" class="kz-btn kz-btn-section kz-btn-sm kz-field-action">بحث</button>
+        </form>
+        <form method="get" action="{{ request.path }}" class="kz-filterbar__fields" aria-label="خيارات التصفية والترتيب">
+            {% block filter_fields %}{% endblock %}
+            <noscript><button type="submit" class="kz-btn kz-btn-secondary kz-btn-sm">تطبيق</button></noscript>
+        </form>
+    </div>
+    {% block chips_wrap %}{% block chips %}{% endblock %}{% endblock %}
+</section>
+{% endif %}{% endblock %}
+
+<section class="kz-container pb-16" id="results" aria-labelledby="results-title">
+    {% block featured %}{% endblock %}
+
+    <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+        <div>
+            <h2 id="results-title" class="text-xl md:text-2xl font-extrabold">{% block results_title %}{{ title }}{% endblock %}</h2>
+            {% if posts or active_filters %}<p class="text-sm text-muted" aria-live="polite">
+                <span class="kz-num">{{ posts.paginator.count }}</span> {% block results_unit %}نتيجة{% endblock %}
+                {% if posts.paginator.num_pages > 1 %}<span aria-hidden="true">·</span> صفحة <span class="kz-num">{{ posts.number }}</span> من <span class="kz-num">{{ posts.paginator.num_pages }}</span>{% endif %}
+                {% if active_filters %}<span aria-hidden="true">·</span> <a href="{{ request.path }}" class="font-bold underline underline-offset-4 text-[color:var(--c-ink)]">مسح التصفية</a>{% endif %}
+            </p>{% endif %}
+        </div>
+        <div class="flex items-center gap-2">
+            {% if user.is_staff or user.profile.is_content_editor %}<a href="{% url 'create_post' %}" class="kz-btn kz-btn-secondary kz-btn-sm">{% icon "plus" %}{% block add_label %}منشور جديد{% endblock %}</a>{% endif %}
+            {% if posts %}<div class="kz-viewtoggle" role="group" aria-label="طريقة العرض">
+                <button type="button" data-view="grid" aria-pressed="true" aria-label="عرض شبكي" title="عرض شبكي">{% icon "grid" %}</button>
+                <button type="button" data-view="list" aria-pressed="false" aria-label="عرض قائمة" title="عرض قائمة">{% icon "list" %}</button>
+            </div>{% endif %}
+        </div>
+    </div>
+
+    {% if posts %}
+    <div class="kz-grid-cards" data-view-target data-view-mode="grid">
+        {% for post in posts %}
+        {% include "components/post_card.html" with post=post index=forloop.counter0 eager=forloop.first show_author=show_author %}
+        {% if forloop.counter == 6 and not forloop.last %}<div class="col-span-full empty:hidden">{% ad_slot 'list_between' %}</div>{% endif %}
+        {% endfor %}
+    </div>
+    {% include "components/pagination.html" with page_obj=posts %}
+    {% else %}
+    {% block empty %}
+    {% if active_filters %}
+    {% include "components/empty_state.html" with title="لا توجد نتائج مطابقة" text="جرّب تغيير التصفية أو العودة إلى كل المحتوى." icon="search" cta_url=request.path cta_label="مسح التصفية" %}
+    {% else %}
+    {% include "components/empty_state.html" with title="لا يوجد محتوى هنا بعد" text="لم يُنشر أي شيء في هذا القسم حتى الآن. عُد قريباً." icon="inbox" cta_url="/" cta_label="العودة إلى الرئيسية" %}
+    {% endif %}
+    {% endblock %}
+    {% endif %}
+    {% block after_results %}{% endblock %}
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% load ui %}{% comment %}
+جدول محتويات جانبي يبنيه frontend/src/entries/post.ts من عناوين h2/h3 داخل .kz-prose (يبقى مخفياً إن قلّت العناوين عن 3 أو بلا JS).
+المعاملات: title (افتراضي «محتويات الصفحة»).
+{% endcomment %}
+<nav class="kz-card kz-toc" data-toc hidden aria-label="{{ title|default:'محتويات الصفحة' }}" data-noprint>
+    <p class="kz-toc__title">{% icon "list" %}{{ title|default:"محتويات الصفحة" }}</p>
+    <ol class="kz-toc__list" data-toc-list></ol>
+</nav>

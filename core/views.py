@@ -6,7 +6,7 @@ from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db.models import Q, Count, Sum, Min
 from django.core.cache import cache
 from django.utils import timezone
-from django.http import JsonResponse, HttpResponseForbidden, HttpResponse
+from django.http import JsonResponse, HttpResponseForbidden, HttpResponse, Http404
 from django.contrib import messages
 from django.db import connection, transaction
 import django
@@ -17,6 +17,7 @@ from django.template.loader import render_to_string
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.utils.encoding import force_bytes, force_str
 from django.utils.html import strip_tags
+from django.utils.text import Truncator
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET
 from django.conf import settings
@@ -25,6 +26,7 @@ from django.urls import reverse
 from .models import *
 from .forms import *
 from . import ratelimit
+from . import search as search_utils
 from .requestinfo import is_bot_request, is_prefetch
 import hashlib
 import json
@@ -46,10 +48,11 @@ def get_search_suggestions(query):
     if len(query) < 2:
         return []
 
-    # المنشورات المنشورة فقط حتى لا تظهر عناوين المسودات للزوار
-    suggestions = Post.objects.live().filter(
-        Q(title__icontains=query[:3]),
-    ).values_list('title', flat=True).distinct()[:5]
+    # المنشورات المنشورة فقط حتى لا تظهر عناوين المسودات للزوار (مطابقة عربية متسامحة على أول 3 أحرف)
+    title_q = search_utils.title_matches_q(query[:3])
+    if title_q is None:
+        return []
+    suggestions = Post.objects.live().filter(title_q).values_list('title', flat=True).distinct()[:5]
 
     return list(suggestions)
 
@@ -64,7 +67,6 @@ def get_section_category(category_type):
 
 
 @require_GET
-@require_GET
 def health(request):
     """لفحص Dokploy/Docker (كان يطلب /health كل 30 ثانية ويحصل على 404). يتحقق من قاعدة البيانات."""
     from django.db import connection
@@ -73,7 +75,7 @@ def health(request):
             cursor.execute('SELECT 1')
     except Exception:
         return JsonResponse({'status': 'error', 'db': False}, status=503)
-    return JsonResponse({'status': 'ok', 'db': True})
+    return JsonResponse({'status': 'ok', 'db': True, 'version': settings.APP_VERSION})
 
 
 def robots_txt(request):
@@ -123,42 +125,57 @@ def home(request):
     })
 
 
-# ======== تحديث دوال الصفحات الرئيسية ========
+# ======== صفحات الأقسام (قائمة موحّدة: templates/sections/_section_base.html) ========
+SECTION_PAGE_SIZE = 12
+
+
+def _paginate(request, posts_qs):
+    """12 بطاقة للصفحة بدفعات ثابتة الاستعلامات (الفئة/الكاتب/الوسوم/عدد التعليقات المعتمدة)."""
+    return Paginator(posts_qs.with_card_data(), SECTION_PAGE_SIZE).get_page(request.GET.get('page'))
+
+
+def _pick(value, allowed, default=''):
+    """قيمة معامل GET من قائمة بيضاء؛ غيرها → الافتراضي (لا نعيد قيماً خاماً إلى القالب)."""
+    return value if value in allowed else default
+
+
+def _base_numbers(posts_qs):
+    """أرقام حقيقية لمجموعة منشورات ظاهرة: العدد والمشاهدات والكتّاب (استعلام واحد)."""
+    agg = posts_qs.order_by().aggregate(n=Count('id'), views=Sum('views'), authors=Count('author', distinct=True))
+    return {key: agg[key] or 0 for key in ('n', 'views', 'authors')}
+
+
+def _stat(label, value, icon):
+    return {'label': label, 'value': value, 'icon': icon}
+
 
 def articles(request):
-    """صفحة المقالات مع إحصائيات متقدمة"""
+    """صفحة المقالات"""
     category = get_section_category('articles')
-    posts_list = Post.objects.live().filter(
-        category__category_type='articles',
-    ).select_related('category', 'author').order_by('-publish_date')
-    
-    # إحصائيات حقيقية
-    total_posts = posts_list.count()
-    # الكتّاب والتعليقات المعتمدة على المنشورات الظاهرة فقط (المجدولة/المسودات لا تُحسب للزوار)
-    live_ids = posts_list.order_by().values('pk')
-    total_authors = User.objects.filter(posts__in=live_ids).distinct().count()
-    total_views = posts_list.aggregate(total_views=Sum('views'))['total_views'] or 0
-    total_comments = Comment.objects.filter(post__in=live_ids, is_approved=True).count()
+    base = Post.objects.live().filter(category__category_type='articles')
+    posts_list = base.select_related('category', 'author').order_by('-publish_date')
 
-    # المقالات المميزة
-    featured_posts = posts_list.filter(views__gte=100).with_card_data()[:2]
+    # إحصائيات حقيقية (على المنشورات الظاهرة فقط: المجدولة/المسودات لا تُحسب للزوار)
+    nums = _base_numbers(base)
+    total_comments = Comment.objects.filter(post__in=base.order_by().values('pk'), is_approved=True).count()
+
+    # المقالات المميزة: الأكثر مشاهدة (100+)
+    featured_posts = list(posts_list.filter(views__gte=100).with_card_data()[:2])
 
     # التصفية
     category_filter = request.GET.get('category', '')
-    sort_by = request.GET.get('sort', 'newest')
-    
+    sort_by = _pick(request.GET.get('sort'), ('newest', 'popular', 'commented'), 'newest')
+
     if category_filter:
         posts_list = posts_list.filter(category__name=category_filter)
-    
+
     if sort_by == 'popular':
         posts_list = posts_list.order_by('-views')
     elif sort_by == 'commented':
         # التعليقات المعتمدة فقط (كان Count('comments') يحسب غير المعتمدة أيضاً)
         posts_list = posts_list.with_comment_count().order_by('-approved_comments_count', '-publish_date')
 
-    paginator = Paginator(posts_list.with_card_data(), 12)
-    page_number = request.GET.get('page')
-    posts = paginator.get_page(page_number)
+    posts = _paginate(request, posts_list)
 
     # التصنيفات المتاحة (عدد المنشورات الظاهرة فقط)
     available_categories = Category.objects.filter(
@@ -166,70 +183,58 @@ def articles(request):
     ).annotate(post_count=live_post_count()).order_by('-post_count')
 
     return render(request, 'articles.html', {
+        'section': 'articles',
         'category': category,
         'posts': posts,
         'title': 'المقالات',
-        'total_posts': total_posts,
-        'total_authors': total_authors,
-        'total_views': total_views,
+        'stats': [
+            _stat('مقال منشور', nums['n'], 'articles'),
+            _stat('كاتب', nums['authors'], 'users'),
+            _stat('مشاهدة', nums['views'], 'eye'),
+            _stat('تعليق معتمد', total_comments, 'message'),
+        ],
+        'total_posts': nums['n'],
+        'total_authors': nums['authors'],
+        'total_views': nums['views'],
         'total_comments': total_comments,
         'featured_posts': featured_posts,
         'available_categories': available_categories,
         'current_category_filter': category_filter,
         'current_sort': sort_by,
+        'active_filters': bool(category_filter),
+        'show_author': True,
     })
 
 
 def books(request):
-    """صفحة الكتب والملخصات مع تصنيفات متقدمة"""
+    """صفحة الكتب والملخصات"""
     category = get_section_category('books')
-    posts_list = Post.objects.live().filter(
-        category__category_type='books',
-    ).select_related('category', 'author').order_by('-publish_date')
-    
-    # إحصائيات حقيقية
-    total_books = posts_list.filter(
-        Q(seo_keywords__icontains='كتاب') | Q(title__icontains='كتاب')
-    ).count()
-    
-    total_summaries = posts_list.filter(
-        Q(seo_keywords__icontains='ملخص') | Q(title__icontains='ملخص')
-    ).count()
-    
-    total_downloads = posts_list.aggregate(total_downloads=Sum('views'))['total_downloads'] or 0
-    total_authors = User.objects.filter(
-        posts__in=posts_list.order_by().values('pk')
-    ).distinct().count()
+    base = Post.objects.live().filter(category__category_type='books')
+    posts_list = base.select_related('category', 'author').order_by('-publish_date')
+
+    # إحصائيات حقيقية: النوع من الحقل Post.subtype (ومن تخمين العنوان للصفوف غير المحدَّدة)
+    nums = _base_numbers(base)
+    total_books = base.of_subtype('book').count()
+    total_summaries = base.of_subtype('summary').count()
 
     # التصفية
-    book_type = request.GET.get('type', '')
+    book_type = _pick(request.GET.get('type'), ('book', 'summary'))
     book_category = request.GET.get('category', '')
-    sort_by = request.GET.get('sort', 'newest')
-    
+    sort_by = _pick(request.GET.get('sort'), ('newest', 'downloads', 'popular'), 'newest')
+
     if book_type:
-        if book_type == 'book':
-            posts_list = posts_list.filter(
-                Q(seo_keywords__icontains='كتاب') | Q(title__icontains='كتاب')
-            )
-        elif book_type == 'summary':
-            posts_list = posts_list.filter(
-                Q(seo_keywords__icontains='ملخص') | Q(title__icontains='ملخص')
-            )
-    
+        posts_list = posts_list.of_subtype(book_type)
     if book_category:
         posts_list = posts_list.filter(category__name=book_category)
-    
-    if sort_by == 'downloads':
-        posts_list = posts_list.order_by('-views')
-    elif sort_by == 'popular':
-        posts_list = posts_list.order_by('-views')
-    
-    paginator = Paginator(posts_list.with_card_data(), 12)
-    page_number = request.GET.get('page')
-    posts = paginator.get_page(page_number)
 
-    # الكتب الموصى بها (الأكثر مشاهدة)
-    recommended_books = posts_list.with_card_data().order_by('-views')[:2]
+    if sort_by in ('downloads', 'popular'):  # لا يوجد عدّاد تنزيلات: المشاهدات هي المقياس الفعلي
+        posts_list = posts_list.order_by('-views')
+
+    posts = _paginate(request, posts_list)
+
+    # الأكثر مشاهدة (بيانات حقيقية فقط: ما له مشاهدات)
+    recommended_books = list(base.filter(views__gt=0).select_related('category', 'author')
+                             .with_card_data().order_by('-views')[:2])
 
     # التصنيفات المتاحة (عدد المنشورات الظاهرة فقط)
     available_categories = Category.objects.filter(
@@ -237,132 +242,207 @@ def books(request):
     ).annotate(post_count=live_post_count()).order_by('-post_count')
 
     return render(request, 'books.html', {
+        'section': 'books',
         'category': category,
         'posts': posts,
         'title': 'الكتب والملخصات',
+        'stats': [
+            _stat('كتاب', total_books, 'book'),
+            _stat('ملخص', total_summaries, 'file-text'),
+            _stat('كاتب', nums['authors'], 'users'),
+            _stat('مشاهدة', nums['views'], 'eye'),
+        ],
         'total_books': total_books,
         'total_summaries': total_summaries,
-        'total_downloads': total_downloads,
-        'total_authors': total_authors,
+        'total_downloads': nums['views'],  # اسم قديم: القيمة هي المشاهدات
+        'total_views': nums['views'],
+        'total_authors': nums['authors'],
         'recommended_books': recommended_books,
         'available_categories': available_categories,
         'current_type': book_type,
         'current_category': book_category,
         'current_sort': sort_by,
+        'active_filters': bool(book_type or book_category),
     })
 
 
 def courses(request):
-    """صفحة الكورسات مع تصفية متقدمة"""
+    """صفحة الكورسات"""
     category = get_section_category('courses')
-    posts_list = Post.objects.live().filter(
-        category__category_type='courses',
-    ).select_related('category', 'author').order_by('-publish_date')
-    
+    base = Post.objects.live().filter(category__category_type='courses')
+    posts_list = base.select_related('category', 'author').order_by('-publish_date')
+    nums = _base_numbers(base)
+
     # التصفية
     course_category = request.GET.get('category', '')
-    sort_by = request.GET.get('sort', 'newest')
-    
+    sort_by = _pick(request.GET.get('sort'), ('newest', 'popular', 'commented'), 'newest')
+
     # ?category=abc كان يُسبب خطأ 500 لأن المعرف ليس رقماً
     if course_category.isdigit():
         posts_list = posts_list.filter(category__id=course_category)
     else:
         course_category = ''
-    
+
     if sort_by == 'popular':
         posts_list = posts_list.order_by('-views')
     elif sort_by == 'commented':
         posts_list = posts_list.with_comment_count().order_by('-approved_comments_count', '-publish_date')
 
-    paginator = Paginator(posts_list.with_card_data(), 12)
-    page_number = request.GET.get('page')
-    posts = paginator.get_page(page_number)
+    posts = _paginate(request, posts_list)
 
     # التصنيفات المتاحة (عدد المنشورات الظاهرة فقط)
     categories = Category.objects.filter(
         category_type='courses'
     ).annotate(post_count=live_post_count()).order_by('-post_count')
+    topics = sum(1 for c in categories if c.post_count)
 
     return render(request, 'courses.html', {
+        'section': 'courses',
         'category': category,
         'posts': posts,
         'title': 'الكورسات',
+        'stats': [
+            _stat('كورس متاح', nums['n'], 'courses'),
+            _stat('تصنيف', topics, 'folder'),
+            _stat('ناشر', nums['authors'], 'users'),
+            _stat('مشاهدة', nums['views'], 'eye'),
+        ],
         'categories': categories,
         'current_category': course_category,
         'current_sort': sort_by,
+        'active_filters': bool(course_category),
     })
 
 
 def grants(request):
-    """صفحة المنح والتدريبات مع تصفية متقدمة"""
+    """صفحة المنح والتدريبات"""
     category = get_section_category('grants')
-    posts_list = Post.objects.live().filter(
-        category__category_type='grants',
-    ).select_related('category', 'author').order_by('-publish_date')
-    
-    # المنح المميزة (التي تحتوي على كلمات مفتاحية مميزة)
-    featured_grants = posts_list.filter(
+    base = Post.objects.live().filter(category__category_type='grants')
+    posts_list = base.select_related('category', 'author').order_by('-publish_date')
+    today = timezone.localdate()
+    soon_limit = today + timezone.timedelta(days=30)
+
+    # فرص مميزة: وسمها المحرر بكلمة «مميز» أو «ممولة» في الكلمات المفتاحية
+    featured_grants = list(posts_list.filter(
         Q(seo_keywords__icontains='مميز') | Q(seo_keywords__icontains='ممولة')
-    ).with_card_data()[:2]
+    ).with_card_data()[:2])
+
+    # إحصاءات حقيقية للقسم كله (استعلام واحد): المتاحة، الموعد خلال 30 يوماً، منح، تدريبات
+    open_q = Q(deadline__isnull=True) | Q(deadline__gte=today)
+    agg = base.order_by().aggregate(
+        open=Count('id', filter=open_q),
+        soon=Count('id', filter=Q(deadline__gte=today, deadline__lte=soon_limit)),
+        scholarships=Count('id', filter=subtype_q('scholarship')),
+        trainings=Count('id', filter=subtype_q('training')),
+    )
 
     # التصفية
-    grant_type = request.GET.get('type', '')
-    if grant_type not in ('scholarship', 'training'):
-        grant_type = ''  # قائمة بيضاء: لا نعيد أي قيمة خام إلى القالب
-    sort_by = request.GET.get('sort', 'deadline')
-    
-    if grant_type == 'scholarship':
-        posts_list = posts_list.filter(
-            Q(title__icontains='منحة') | Q(seo_keywords__icontains='منحة')
-        )
-    elif grant_type == 'training':
-        posts_list = posts_list.filter(
-            Q(title__icontains='تدريب') | Q(seo_keywords__icontains='تدريب')
-        )
-    
-    today = timezone.localdate()
+    grant_type = _pick(request.GET.get('type'), ('scholarship', 'training'))  # قائمة بيضاء
+    sort_by = _pick(request.GET.get('sort'), ('deadline', 'newest', 'funding', 'popular'), 'deadline')
+
+    if grant_type:
+        posts_list = posts_list.of_subtype(grant_type)
+
     if sort_by == 'newest':
         posts_list = posts_list.order_by('-publish_date')
     elif sort_by == 'funding':
         posts_list = posts_list.filter(seo_keywords__icontains='ممولة').order_by('-publish_date')
     elif sort_by == 'popular':
         posts_list = posts_list.order_by('-views')
-    elif sort_by == 'deadline':
+    else:  # deadline
         # الفرص المفتوحة الأقرب موعداً أولاً، ثم بدون موعد، ثم المنتهية
         from django.db.models import Case, When, IntegerField
         posts_list = posts_list.annotate(_dl_group=Case(
             When(deadline__gte=today, then=0), When(deadline__isnull=True, then=1), default=2,
             output_field=IntegerField(),
         )).order_by('_dl_group', 'deadline', '-publish_date')
-    
-    # إحصاءات سريعة: فرص موعدها خلال 30 يوماً (كانت تحسب المنشورات الحديثة بدلاً من المواعيد)
-    upcoming_deadlines = posts_list.filter(
-        deadline__gte=today, deadline__lte=today + timezone.timedelta(days=30)
-    ).count()
-    
-    free_opportunities = posts_list.filter(
-        Q(title__icontains='مجاني') | Q(seo_keywords__icontains='مجاني')
-    ).count()
-    
-    fully_funded = posts_list.filter(
-        Q(title__icontains='ممولة') | Q(seo_keywords__icontains='ممولة')
-    ).count()
-    
-    paginator = Paginator(posts_list.with_card_data(), 12)
-    page_number = request.GET.get('page')
-    posts = paginator.get_page(page_number)
+
+    posts = _paginate(request, posts_list)
 
     return render(request, 'grants.html', {
+        'section': 'grants',
         'category': category,
         'posts': posts,
         'title': 'المنح والتدريبات',
+        'stats': [
+            _stat('فرصة متاحة', agg['open'], 'grants'),
+            _stat('موعدها خلال 30 يوماً', agg['soon'], 'hourglass'),
+            _stat('منحة دراسية', agg['scholarships'], 'graduation'),
+            _stat('تدريب', agg['trainings'], 'target'),
+        ],
         'featured_grants': featured_grants,
-        'upcoming_deadlines': upcoming_deadlines,
-        'free_opportunities': free_opportunities,
-        'fully_funded': fully_funded,
+        'upcoming_deadlines': agg['soon'],
         'current_type': grant_type,
         'current_sort': sort_by,
+        'active_filters': bool(grant_type),
     })
+
+
+# ======== صفحات الفئة والكاتب والوسم (نفس هيكل القائمة) ========
+def category_posts(request, slug):
+    """منشورات فئة واحدة: /category/<slug>/ (404 لفئة غير موجودة)."""
+    category = get_object_or_404(Category, slug=slug)
+    base = Post.objects.live().filter(category=category)
+    posts_list = base.select_related('category', 'author').order_by('-publish_date', '-id')
+    nums = _base_numbers(base)
+
+    sort_by = _pick(request.GET.get('sort'), ('newest', 'popular', 'commented'), 'newest')
+    if sort_by == 'popular':
+        posts_list = posts_list.order_by('-views')
+    elif sort_by == 'commented':
+        posts_list = posts_list.with_comment_count().order_by('-approved_comments_count', '-publish_date')
+
+    siblings = Category.objects.filter(category_type=category.category_type).annotate(
+        post_count=live_post_count()).order_by('-post_count', 'name')
+
+    return render(request, 'category_posts.html', {
+        'section': category.category_type,
+        'section_label': category.get_category_type_display(),
+        'category': category,
+        'posts': _paginate(request, posts_list),
+        'title': category.name,
+        'stats': [
+            _stat('منشور', nums['n'], 'file-text'),
+            _stat('كاتب', nums['authors'], 'users'),
+            _stat('مشاهدة', nums['views'], 'eye'),
+        ],
+        'siblings': siblings,
+        'current_sort': sort_by,
+        'active_filters': False,
+        'show_author': True,
+    })
+
+
+def author_posts(request, id):
+    """صفحة الكاتب العامة: /author/<id>/ — لا تظهر إلا لمن له منشور ظاهر (لا نكشف وجود حسابات بلا نشر)."""
+    author = get_object_or_404(User.objects.select_related('profile'), pk=id, is_active=True)
+    base = Post.objects.live().filter(author=author)
+    nums = _base_numbers(base)
+    if not nums['n']:
+        raise Http404('لا منشورات لهذا الكاتب')
+
+    posts_list = base.select_related('category', 'author').order_by('-publish_date', '-id')
+    sort_by = _pick(request.GET.get('sort'), ('newest', 'popular'), 'newest')
+    if sort_by == 'popular':
+        posts_list = posts_list.order_by('-views')
+    sections = base.order_by().values('category__category_type').distinct().count()
+
+    return render(request, 'author_posts.html', {
+        'section': '',
+        'author': author,
+        'author_name': author.get_full_name() or author.username,  # نفس منطق Post.author_name
+        'author_initial': (author.first_name or author.username or '?')[:1].upper(),
+        'posts': _paginate(request, posts_list),
+        'title': author.get_full_name() or author.username,
+        'stats': [
+            _stat('منشور', nums['n'], 'file-text'),
+            _stat('مشاهدة', nums['views'], 'eye'),
+            _stat('قسم', sections, 'folder'),
+        ],
+        'current_sort': sort_by,
+        'active_filters': False,
+    })
+
 
 # ======== تفاصيل المنشور ========
 VIEW_COUNT_WINDOW_SECONDS = 12 * 3600  # مشاهدة واحدة لكل زائر/منشور كل 12 ساعة
@@ -548,6 +628,7 @@ def create_post(request):
     return render(request, 'create_post.html', {
         'form': form,
         'categories': categories,
+        'can_publish': can_publish(request.user),
         'post_statuses': Post.Status.choices
     })
 
@@ -596,6 +677,7 @@ def edit_post(request, id):
     return render(request, 'edit_post.html', {
         'form': form,
         'post': post,
+        'can_publish': can_publish(request.user),
         'post_statuses': Post.Status.choices,
         'categories': categories,
         'revisions': post.revisions.select_related('edited_by')[:PostRevision.KEEP_LAST],
@@ -626,15 +708,19 @@ def delete_post(request, id):
         return HttpResponseForbidden()
 
     post = get_object_or_404(Post, id=id, author=request.user)
+    title = post.title
     post.delete()
+    messages.success(request, f'تم حذف المنشور «{title}».')
     return redirect('my_posts')
 
 # ======== الوسوم ========
 def tag_posts(request, slug):
     tag = get_object_or_404(Tag, slug=slug)
-    posts = Post.objects.live().filter(tags=tag).with_card_data().order_by('-publish_date')
-    page_obj = Paginator(posts, 12).get_page(request.GET.get('page'))
-    return render(request, 'tag_posts.html', {'tag': tag, 'posts': page_obj})
+    posts = Post.objects.live().filter(tags=tag).order_by('-publish_date', '-id')
+    return render(request, 'tag_posts.html', {
+        'tag': tag, 'posts': _paginate(request, posts), 'section': '', 'title': f'وسم: {tag.name}',
+        'active_filters': False, 'show_author': True,
+    })
 
 
 # ======== قائمة المراجعة ========
@@ -665,25 +751,21 @@ def search(request):
     
     # التصفح بالقسم بدون كلمة بحث (روابط Category.get_absolute_url = /search/?category=articles) يعرض منشورات القسم
     if query or category_filter:
-        # بناء استعلام البحث
-        search_queries = Q()
-        if query:
-            search_queries &= (
-                Q(title__icontains=query) |
-                Q(content__icontains=query) |
-                Q(excerpt__icontains=query) |
-                Q(seo_title__icontains=query) |
-                Q(seo_description__icontains=query) |
-                Q(category__name__icontains=query) |
-                Q(tags__name__icontains=query)
-            )
+        # مطابقة عربية متسامحة (أ/إ/آ/ا، ة/ه، ى/ي، التشكيل) — انظر core/search.py. كل كلمة يجب أن تظهر في أي حقل نصي.
+        regexes = search_utils.term_regexes(query)
+        base = Post.objects.live()
+        if regexes:
+            base = base.filter(search_utils.post_matches_q(regexes))
+        elif query:
+            base = base.none()   # استعلام كله رموز تحكم/تشكيل: لا نتائج بدل إرجاع كل شيء
+
+        # إحصائيات الأقسام لاستعلام البحث بغض النظر عن فلتر القسم (لتظهر الأعداد على الرقائق)، باستعلام واحد
+        search_stats = search_utils.section_stats(base)
 
         # تطبيق فلتر الفئة إذا موجود
+        results = base.filter(category__category_type=category_filter) if category_filter else base
         if category_filter:
-            search_queries &= Q(category__category_type=category_filter)
-
-        # الحصول على النتائج
-        results = Post.objects.live().filter(search_queries).distinct()
+            search_stats['total'] = search_stats.get(category_filter, 0)
 
         # تطبيق الترتيب
         if sort_by == 'date':
@@ -692,18 +774,11 @@ def search(request):
             results = results.order_by('title')
         elif sort_by == 'popularity':
             results = results.order_by('-views')
-        else:  # relevance (default)
+        elif regexes:  # relevance: تطابق العنوان أولاً ثم الأحدث
+            results = results.annotate(relevance=search_utils.relevance_score(regexes)).order_by('-relevance', '-publish_date')
+        else:  # relevance بدون كلمات (تصفح قسم)
             results = results.order_by('-publish_date')
-        
-        # إحصائيات البحث
-        search_stats = {
-            'total': results.count(),
-            'courses': results.filter(category__category_type='courses').count(),
-            'articles': results.filter(category__category_type='articles').count(),
-            'grants': results.filter(category__category_type='grants').count(),
-            'books': results.filter(category__category_type='books').count(),
-        }
-        
+
     else:
         results = Post.objects.none()
         search_stats = {
@@ -748,10 +823,12 @@ def autocomplete_search(request):
     term = request.GET.get('term', '').strip()
     results = []
 
-    if term:
-        posts = Post.objects.live().filter(
-            Q(title__icontains=term) | Q(content__icontains=term),
-        )[:10]
+    regexes = search_utils.term_regexes(term)
+    if regexes:
+        # مطابقة عربية متسامحة؛ العنوان أولاً. only(): لا نحمّل المحتوى الكامل لمجرد بناء الرابط.
+        posts = (Post.objects.live().filter(search_utils.post_matches_q(regexes))
+                 .annotate(relevance=search_utils.relevance_score(regexes))
+                 .order_by('-relevance', '-publish_date').only('title', 'slug')[:10])
 
         for post in posts:
             results.append({
@@ -759,8 +836,8 @@ def autocomplete_search(request):
                 'url': post.get_absolute_url(),
             })
 
-        categories = Category.objects.filter(name__icontains=term)[:5]
-        for cat in categories:
+        category_q = search_utils.title_matches_q(term, fields=('name',))
+        for cat in Category.objects.filter(category_q)[:5]:
             results.append({
                 'title': cat.name,
                 'url': cat.get_absolute_url(),
@@ -843,6 +920,11 @@ def register(request):
                 }
             )
 
+            if not created and not profile.full_name:   # الإشارة post_save أنشأت الملف قبل get_or_create
+                profile.full_name = f"{form.cleaned_data.get('first_name','')} {form.cleaned_data.get('last_name','')}".strip()
+                profile.save(update_fields=['full_name'])
+            user.profile = profile   # signal save_user_profile يحفظ user.profile المخزّن؛ لا نتركه نسخة قديمة تمحو الاسم
+
             login(request, user)
             messages.success(request, f'مرحباً بك {user.username}!')
             return redirect('home')
@@ -904,20 +986,22 @@ def profile(request):
     recent_posts = user_posts.select_related('category')[:5]  # القالب أدناه يقرأ post.category.name
     for post in recent_posts:
         recent_activities.append({
-            'message': f'أنشأت مقال جديد: "{post.title[:30]}..."',
+            'message': f'أنشأت منشوراً: «{Truncator(post.title).chars(45)}»',
             'details': f'في {post.category.name}',
             'time': post.created_at,
-            'icon': 'newspaper'
+            'icon': 'articles',
+            'url': reverse('edit_post', args=[post.id]),
         })
     
     # إضافة التعليقات كنشاط
     recent_comments = Comment.objects.filter(post__author=request.user).select_related('post').order_by('-created_at')[:3]
     for comment in recent_comments:
         recent_activities.append({
-            'message': f'تلقيت تعليق جديد على "{comment.post.title[:20]}..."',
+            'message': f'تعليق جديد على «{Truncator(comment.post.title).chars(40)}»',
             'details': f'بواسطة {comment.name}',
             'time': comment.created_at,
-            'icon': 'comment'
+            'icon': 'message',
+            'url': reverse('my_comments') if is_content_editor(request.user) else '',
         })
     
     # إضافة المشاهدات كنشاط
@@ -925,10 +1009,11 @@ def profile(request):
     for post in popular_posts:
         if post.views > 0:
             recent_activities.append({
-                'message': f'مقالك "{post.title[:20]}..." حصل على {post.views} مشاهدة',
+                'message': f'«{Truncator(post.title).chars(40)}» حصل على {post.views} مشاهدة',
                 'details': f'آخر تحديث: {post.updated_at.strftime("%Y-%m-%d")}',
                 'time': post.updated_at,
-                'icon': 'eye'
+                'icon': 'eye',
+                'url': reverse('edit_post', args=[post.id]),
             })
     
     # ترتيب النشاط حسب الوقت
@@ -945,8 +1030,13 @@ def profile(request):
     else:
         form = UserProfileForm(instance=user_profile)
     
+    completion = [user_profile.full_name, user_profile.bio, user_profile.profile_image, user_profile.phone, user_profile.birth_date]
+    profile_completion = round(100 * sum(1 for v in completion if v) / len(completion))
+
     return render(request, 'auth/profile.html', {
         'title': 'ملفي الشخصي',
+        'is_editor': is_content_editor(request.user),
+        'profile_completion': profile_completion,
         'user': request.user,
         'profile': user_profile,
         'form': form,
@@ -993,7 +1083,7 @@ def password_reset_confirm(request, uidb64, token):
 
     if user is not None and default_token_generator.check_token(user, token):
         if request.method == 'POST':
-            form = SetPasswordForm(user, request.POST)
+            form = CustomSetPasswordForm(user, request.POST)
             if form.is_valid():
                 form.save()
                 messages.success(request, 'تم تعيين كلمة المرور الجديدة بنجاح!')
@@ -1001,7 +1091,7 @@ def password_reset_confirm(request, uidb64, token):
             else:
                 messages.error(request, 'يرجى تصحيح الأخطاء أدناه.')
         else:
-            form = SetPasswordForm(user)
+            form = CustomSetPasswordForm(user)
 
         return render(request, 'auth/password_reset_confirm.html', {
             'form': form,
@@ -1014,6 +1104,11 @@ def password_reset_confirm(request, uidb64, token):
 
 # ======== استعادة كلمة المرور ========
 RESET_MAX_PER_HOUR = 5
+
+
+def password_reset_expiry_days():
+    """صلاحية رابط الاستعادة بالأيام (من settings.PASSWORD_RESET_TIMEOUT، الافتراضي 3 أيام)."""
+    return max(1, round(settings.PASSWORD_RESET_TIMEOUT / 86400))
 
 
 def password_reset_request(request):
@@ -1049,6 +1144,7 @@ def password_reset_request(request):
                     'domain': request.get_host(),
                     'site_name': 'كنوز',
                     'user': user,
+                    'expiry_days': password_reset_expiry_days(),
                 }
                 html_message = render_to_string('emails/password_reset_email.html', context)
                 try:
@@ -1063,7 +1159,7 @@ def password_reset_request(request):
                 except Exception:
                     logger.exception('password reset email failed (user id=%s)', user.pk)
             # نفس الرد دائماً — لا نكشف إن كان البريد مسجلاً
-            return render(request, 'auth/password_reset_done.html', {'email': email})
+            return render(request, 'auth/password_reset_done.html', {'email': email, 'expiry_days': password_reset_expiry_days()})
         messages.error(request, 'يرجى إدخال بريد إلكتروني صحيح.')
     else:
         form = CustomPasswordResetForm()
@@ -1094,7 +1190,10 @@ def dashboard(request):
         'total_posts': total_posts,
         'published_posts': published_posts,
         'draft_posts': draft_posts,
+        'review_posts': Post.objects.filter(author=user, status='review').count(),
+        'comments_total': Comment.objects.filter(post__author=user).count(),
         'total_views': total_views,
+        'is_editor': is_content_editor(user),
     })
 
 
@@ -1102,18 +1201,26 @@ def dashboard(request):
 def my_posts(request):
     """صفحة منشورات المستخدم الشخصية"""
     posts = Post.objects.filter(author=request.user).order_by('-created_at')
-    
+
+    # فلتر الحالة (?status=draft|review|published|archived|private)
+    status = request.GET.get('status', '')
+    if status not in dict(Post.Status.choices):
+        status = ''
+    listed = posts.filter(status=status) if status else posts
+
     # الترقيم (with_card_data: بلا N+1 على الفئة والوسوم والتعليقات)
-    paginator = Paginator(posts.with_card_data(), 12)
+    paginator = Paginator(listed.with_card_data(), 12)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
     return render(request, 'my_posts.html', {
         'posts': page_obj,
         'title': 'منشوراتي',
+        'active_status': status,
         'total_posts': posts.count(),
         'published_posts': posts.filter(status='published').count(),
         'draft_posts': posts.filter(status='draft').count(),
+        'review_posts': posts.filter(status='review').count(),
         'archived_posts': posts.filter(status='archived').count(),
     })
 
@@ -1161,6 +1268,7 @@ def content_dashboard(request):
     
     return render(request, 'content_dashboard.html', {
         'title': 'لوحة تحكم المحتوى',
+        'pending_count': new_comments,
         'total_posts': total_posts,
         'published_posts': published_posts,
         'draft_posts': draft_posts,
@@ -1276,7 +1384,12 @@ def admin_dashboard(request):
     else:
         admin_context = {}
     
+    # عدد التعليقات المعلّقة الفعلي (new_comments هنا قائمة مقتطعة لأحدث 10 فقط)
+    pending_qs = Comment.objects.filter(is_approved=False)
+    if not user.is_staff:
+        pending_qs = pending_qs.filter(post__author=user)
     return render(request, template_name, {
+        'pending_count': pending_qs.count(),
         'total_posts': total_posts,
         'total_comments': total_comments,
         'total_users': total_users,
@@ -1510,6 +1623,7 @@ def staff_dashboard(request):
 
     return render(request, 'staff/dashboard.html', {
         'title': 'لوحة تحكم Staff',
+        'pending_count': new_comments,
         'total_posts': total_posts,
         'published_posts': published_posts,
         'draft_posts': draft_posts,

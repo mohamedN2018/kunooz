@@ -3,7 +3,7 @@
     <div class="kz-container py-12 grid gap-10 md:grid-cols-2 lg:grid-cols-4">
         <div class="lg:col-span-1">
             <a href="{% url 'home' %}" class="kz-logo mb-3">
-                {% if url_media.site_logo %}<img src="{{ url_media.site_logo.url }}" alt="" height="40" style="height:2.5rem;width:auto">
+                {% if url_media.site_logo %}<img src="{{ url_media.site_logo.url }}" alt="" width="160" height="40" style="height:2.5rem;width:auto">
                 {% else %}<picture><source srcset="{% static 'images/logo-sm.webp' %}" type="image/webp"><img src="{% static 'images/logo-sm.png' %}" alt="" width="109" height="40" loading="lazy"></picture>{% endif %}
                 <span class="sr-only">{{ url_media.site_name|default:'كنوز' }}</span>
             </a>
@@ -50,7 +50,7 @@
     <div class="border-t border-line">
         <div class="kz-container py-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
             <p>© {% now "Y" %} {{ url_media.site_name|default:'كنوز' }}. جميع الحقوق محفوظة.</p>
-            <p>تصميم وتطوير <a href="https://mohamednabilpro.deplois.net/" target="_blank" rel="noopener" class="hover:text-brand">محمد نبيل</a></p>
+            <p>تصميم وتطوير <a href="https://mohamednabilpro.deplois.net/" target="_blank" rel="noopener" class="underline underline-offset-2 hover:text-brand">محمد نبيل</a></p>
         </div>
     </div>
 </footer>

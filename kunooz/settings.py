@@ -44,6 +44,8 @@ X_FRAME_OPTIONS = 'SAMEORIGIN'  # وليس DENY: CKEditor وإطارات الإ�
 # اختيارية ومعطلة افتراضياً: فعّلها من بيئة Dokploy بعد التأكد أن كل الموقع يعمل على HTTPS.
 # HSTS يصعب التراجع عنه (المتصفحات تتذكره)، لذا ابدأ بقيمة صغيرة مثل 3600.
 SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=False, cast=bool)
+# فحص الصحة (Docker HEALTHCHECK من داخل الحاوية بـ http) لا يُحوَّل إلى https
+SECURE_REDIRECT_EXEMPT = [r'^health/?$']
 SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=0, cast=int)
 
 # خدمة ملفات media من Django (السلوك الحالي في الإنتاج). عطّلها إذا كان الـ reverse proxy يخدمها.
@@ -149,6 +151,17 @@ else:
             'PORT': config('DB_PORT', cast=int),
         }
     }
+
+# إعادة استخدام اتصالات PostgreSQL (بدلاً من فتح اتصال جديد لكل طلب) + فحص صلاحيتها
+if not LOCAL:
+    DATABASES['default']['CONN_MAX_AGE'] = config('CONN_MAX_AGE', default=60, cast=int)
+    DATABASES['default']['CONN_HEALTH_CHECKS'] = True
+
+# نسخة التطبيق: ملف VERSION يكتبه scripts/deploy.sh قبل كل commit؛ يظهر في /health ليتأكد النشر أن الحاوية الجديدة هي التي تعمل
+try:
+    APP_VERSION = (BASE_DIR / 'VERSION').read_text(encoding='utf-8').strip() or 'dev'
+except OSError:
+    APP_VERSION = 'dev'
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
@@ -314,7 +327,8 @@ if _sentry_dsn:
 # إعدادات الجلسة
 SESSION_COOKIE_AGE = 1209600  # أسبوعين بالثواني
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False
-SESSION_SAVE_EVERY_REQUEST = True
+# كان True: كتابة في قاعدة البيانات مع كل طلب (حتى لقراءة صفحة). الجلسة تُحفظ الآن فقط عند تغييرها
+SESSION_SAVE_EVERY_REQUEST = False
 
 
 

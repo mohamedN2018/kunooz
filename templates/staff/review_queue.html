@@ -1,15 +1,15 @@
-{% extends "base.html" %}
+{% extends "layouts/app.html" %}{% load ui %}
 {% block title %}{{ title }} - كنوز{% endblock %}
-{% block content %}
-<div class="max-w-7xl mx-auto px-4 py-8">
-    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100">{{ title }}</h1>
-            <p class="text-sm text-gray-500 dark:text-gray-400">راجع المنشور بالمعاينة ثم اضغط "نشر". إن كان له تاريخ نشر مستقبلي فسيظهر في موعده.</p>
-        </div>
-        <a href="{% url 'staff_manage_posts' %}" class="px-4 py-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700">كل المنشورات</a>
-    </div>
+{% block app_title %}{{ title }}{% endblock %}
+{% block app_lead %}راجع المنشور بالمعاينة ثم اضغط «نشر». إن كان له تاريخ نشر مستقبلي فسيظهر في موعده.{% endblock %}
+{% block app_actions %}<a href="{% url 'staff_manage_posts' %}" class="kz-btn kz-btn-secondary kz-btn-sm">{% icon "list" %}كل المنشورات</a>{% endblock %}
+{% block app_body %}
+<div class="kz-dash space-y-6">
+    {% if posts %}
     {% include "includes/posts_table.html" with posts=posts show_author=True show_approve=True %}
-    {% include "includes/pagination.html" with page_obj=posts %}
+    {% include "components/pagination.html" with page_obj=posts %}
+    {% else %}
+    {% include "components/empty_state.html" with title="لا توجد منشورات بانتظار المراجعة" text="كل المنشورات المرسلة للمراجعة تمت معالجتها." icon="inbox" %}
+    {% endif %}
 </div>
 {% endblock %}

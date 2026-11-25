@@ -39,7 +39,9 @@
 | `advertisements.0002_arabic_labels` | تغيير verbose_name فقط | لا شيء — SQL فارغ (`BEGIN; COMMIT;`) مُتحقق بـ sqlmigrate |
 
 **قبل `migrate` على الإنتاج: خذ نسخة احتياطية من PostgreSQL** (`pg_dump`).
-الرجوع: `python manage.py migrate core 0003` يحذف الجداول الجديدة وعمود deadline (تُفقد الوسوم/النسخ/المواعيد المُدخلة بعد النشر فقط).
+> ⚠️ **تنبيه (محدَّث):** ما بعد هذه الصفحة صارت هناك migrations أخرى (core 0005–0012، analytics، advertisements). الرجوع بـ `migrate core 0003` لم يعد صالحاً وقد يفقد بيانات؛ الاستعادة الصحيحة تكون من نسخة `pg_dump` (انظر `docs/ops/backup-restore.md`).
+
+الرجوع (للمرحلة الأصلية فقط، تاريخي): `python manage.py migrate core 0003` يحذف الجداول الجديدة وعمود deadline (تُفقد الوسوم/النسخ/المواعيد المُدخلة بعد النشر فقط).
 
 متغيرات بيئة جديدة اختيارية: `REQUIRE_EDITOR_REVIEW` (افتراضي False)، `SECURE_SSL_REDIRECT` (False)، `SECURE_HSTS_SECONDS` (0).
 `Pipfile.lock` أُعيد توليده بإضافة bleach 6.4.0 و tinycss2 و webencodings فقط (باقي الإصدارات كما هي).

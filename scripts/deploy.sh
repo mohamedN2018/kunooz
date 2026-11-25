@@ -3,10 +3,10 @@
 #  نشر كنوز بأمر واحد:   ./scripts/deploy.sh "رسالة التعديل"
 #
 #  1) فحوص: لا أسرار في الملفات، الاختبارات تنجح، لا migrations ناقصة
-#  2) بناء Tailwind إذا تغيّرت القوالب
-#  3) commit + push إلى GitHub (main)
-#  4) تشغيل النشر على Dokploy عبر الـ webhook
-#  5) انتظار الموقع والتحقق من /health والصفحات الأساسية
+#  2) بناء الواجهة (Vite) للتأكد أنها تُبنى + فحص RTL
+#  3) commit + push إلى GitHub (main)  — مع ملف VERSION فريد لكل نشر
+#  4) انتظار نجاح CI على GitHub (إن توفر gh) ثم تشغيل النشر على Dokploy عبر الـ webhook
+#  5) انتظار الموقع حتى يرد /health بنفس VERSION (أي أن الحاوية الجديدة هي التي تعمل) ثم فحص الصفحات
 #
 #  رابط الـ webhook سرّي: ضعه في ملف .deploy.env (مُستثنى من git):
 #     DOKPLOY_WEBHOOK_URL=https://dash.deplois.net/api/deploy/compose/XXXX
@@ -58,12 +58,12 @@ step "التأكد من عدم وجود migrations ناقصة"
 step "تشغيل الاختبارات"
 "$PY" manage.py test core advertisements analytics --noinput -v 1
 
-# ---------- 2) Tailwind ----------
+# ---------- 2) الواجهة ----------
 if command -v npm >/dev/null 2>&1 && [ -f frontend/package.json ]; then
-    step "بناء Tailwind CSS"
-    ( cd frontend && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npm run build --silent )
+    step "بناء الواجهة (tsc + vite) وفحص RTL"
+    ( cd frontend && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npm run build --silent && npm run check:rtl --silent )
 else
-    warn "npm غير موجود — تخطي بناء Tailwind (تأكد أن static/css/tailwind.css محدث)"
+    warn "npm غير موجود — تخطي فحص بناء الواجهة (سيُبنى في Docker وCI)"
 fi
 
 # ---------- 3) commit + push ----------
@@ -72,6 +72,10 @@ git fetch origin "$BRANCH" --quiet
 if ! git merge-base --is-ancestor "origin/$BRANCH" HEAD; then
     die "GitHub فيه تعديلات غير موجودة عندك: نفّذ  git pull --rebase origin $BRANCH  ثم أعد المحاولة"
 fi
+# إصدار فريد يظهر في /health بعد النشر (لا يمكن وضع الـ SHA نفسه داخل الـ commit الذي ينتجه)
+VERSION="$(date +%Y%m%d-%H%M%S)-$(od -An -N3 -tx1 /dev/urandom | tr -d ' 
+')"
+echo "$VERSION" > VERSION
 git add -A
 if git diff --cached --quiet; then
     warn "لا توجد تعديلات جديدة للـ commit"
@@ -83,7 +87,24 @@ git push origin "HEAD:$BRANCH"
 SHA=$(git rev-parse HEAD)
 echo "commit: $SHA"
 
-# ---------- 4) Dokploy ----------
+# ---------- 4) انتظار CI ثم Dokploy ----------
+if command -v gh >/dev/null 2>&1; then
+    step "انتظار نجاح CI على GitHub (لن ننشر إن فشل)"
+    run_id=""
+    for i in $(seq 1 30); do
+        run_id=$(gh run list --commit "$SHA" --workflow CI --json databaseId --jq '.[0].databaseId' 2>/dev/null || true)
+        [ -n "$run_id" ] && break; sleep 5
+    done
+    if [ -n "$run_id" ]; then
+        gh run watch "$run_id" --exit-status >/dev/null || die "CI فشل على GitHub — لم يُرسل النشر. راجع: gh run view $run_id --log-failed"
+        echo "CI ✓"
+    else
+        warn "لم أجد تشغيل CI للـ commit — أكمل بدون انتظار"
+    fi
+else
+    warn "gh غير مثبت — لن أنتظر CI قبل النشر (يُنصح: https://cli.github.com)"
+fi
+
 if [ -z "${DOKPLOY_WEBHOOK_URL:-}" ]; then
     warn "DOKPLOY_WEBHOOK_URL غير معرف (.deploy.env) — تم الرفع فقط. إن كان Auto Deploy مفعلاً في Dokploy سيبدأ النشر وحده."
     exit 0
@@ -104,14 +125,15 @@ sleep 20
 ok=0
 for i in $(seq 1 60); do
     body=$(curl -s --max-time 10 "$SITE_URL/health" || true)
-    if echo "$body" | grep -q '"status": *"ok"'; then ok=1; break; fi
+    # يجب أن يرد بنفس VERSION: وإلا فهي الحاوية القديمة ما زالت تعمل والجديدة لم تُبنَ بعد
+    if echo "$body" | grep -q '"status": *"ok"' && echo "$body" | grep -q "\"version\": *\"$VERSION\""; then ok=1; break; fi
     sleep 10
 done
-[ "$ok" = 1 ] || die "الموقع لم يرد بـ /health خلال 10 دقائق — راجع سجل النشر في Dokploy"
+[ "$ok" = 1 ] || die "الموقع لم يرد بـ /health بالإصدار $VERSION خلال 10 دقائق — راجع سجل النشر في Dokploy"
 
 step "فحص الصفحات الأساسية"
 fail=0
-for path in / /courses/ /articles/ /grants/ /books/ /sitemap.xml /robots.txt /feed/ /about/ /privacy/ /advertise/ /static/css/tailwind.css; do
+for path in / /courses/ /articles/ /grants/ /books/ /sitemap.xml /robots.txt /feed/ /about/ /privacy/ /advertise/ /terms/ /contact/ /static/dist/manifest.json; do
     code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE_URL$path")
     printf '  %-28s %s\n' "$path" "$code"
     [ "$code" = "200" ] || fail=1

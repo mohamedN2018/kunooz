@@ -29,6 +29,8 @@ def about(request):
     return render(request, 'pages/about.html', {
         'site': site,
         'counts': [(label, counts.get(key, 0)) for key, label in Category.CATEGORY_TYPES],
+        # نفس الأرقام مع مفتاح القسم (لون/رابط البطاقة في القالب)
+        'section_counts': [(key, label, counts.get(key, 0)) for key, label in Category.CATEGORY_TYPES],
     })
 
 

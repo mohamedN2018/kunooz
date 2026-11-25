@@ -35,6 +35,7 @@ from datetime import datetime, timedelta, date
 import json
 import pytz
 from collections import defaultdict
+from . import reports as traffic
 
 # ===== دوال مساعدة =====
 def sessions_with_pageviews():
@@ -116,6 +117,7 @@ def get_countries_data():
     for c in countries:
         result.append({
             'name': c.name,
+            'code': c.code,
             'flag': c.flag_emoji,
             'visits': c.total_visits,
             'recent_visits': c.recent_visits,
@@ -219,25 +221,55 @@ def calculate_country_trend(country_code, period):
 
 def get_country_coordinates(country_code, coord_type='lat'):
     """الحصول على إحداثيات الدولة"""
-    coordinates = {
-        'EG': {'lat': 26.8206, 'lng': 30.8025},  # مصر
-        'SA': {'lat': 23.8859, 'lng': 45.0792},  # السعودية
-        'AE': {'lat': 23.4241, 'lng': 53.8478},  # الإمارات
-        'QA': {'lat': 25.3548, 'lng': 51.1839},  # قطر
-        'KW': {'lat': 29.3117, 'lng': 47.4818},  # الكويت
-        'US': {'lat': 37.0902, 'lng': -95.7129}, # الولايات المتحدة
-        'GB': {'lat': 55.3781, 'lng': -3.4360},  # المملكة المتحدة
-        'FR': {'lat': 46.2276, 'lng': 2.2137},   # فرنسا
-        'DE': {'lat': 51.1657, 'lng': 10.4515},  # ألمانيا
-        'TR': {'lat': 38.9637, 'lng': 35.2433},  # تركيا
-        'IN': {'lat': 20.5937, 'lng': 78.9629},  # الهند
-        'CN': {'lat': 35.8617, 'lng': 104.1954}, # الصين
-        'RU': {'lat': 61.5240, 'lng': 105.3188}, # روسيا
-        'BR': {'lat': -14.2350, 'lng': -51.9253},# البرازيل
-    }
-    
+    coordinates = COUNTRY_CENTROIDS
     country_coords = coordinates.get(country_code, {'lat': 0, 'lng': 0})
     return country_coords[coord_type]
+
+
+
+
+# مراكز الدول (إحداثيات حقيقية تقريبية لمركز الدولة) تُستخدم فقط عند غياب إحداثيات الجلسات نفسها
+COUNTRY_CENTROIDS = {
+    'EG': {'lat': 26.8206, 'lng': 30.8025},  # مصر
+    'SA': {'lat': 23.8859, 'lng': 45.0792},  # السعودية
+    'AE': {'lat': 23.4241, 'lng': 53.8478},  # الإمارات
+    'QA': {'lat': 25.3548, 'lng': 51.1839},  # قطر
+    'KW': {'lat': 29.3117, 'lng': 47.4818},  # الكويت
+    'US': {'lat': 37.0902, 'lng': -95.7129}, # الولايات المتحدة
+    'GB': {'lat': 55.3781, 'lng': -3.4360},  # المملكة المتحدة
+    'FR': {'lat': 46.2276, 'lng': 2.2137},   # فرنسا
+    'DE': {'lat': 51.1657, 'lng': 10.4515},  # ألمانيا
+    'TR': {'lat': 38.9637, 'lng': 35.2433},  # تركيا
+    'IN': {'lat': 20.5937, 'lng': 78.9629},  # الهند
+    'CN': {'lat': 35.8617, 'lng': 104.1954}, # الصين
+    'RU': {'lat': 61.5240, 'lng': 105.3188}, # روسيا
+    'BR': {'lat': -14.2350, 'lng': -51.9253},# البرازيل
+}
+
+
+def get_map_points(countries_data):
+    """
+    نقاط الخريطة: لكل دولة لها زيارات فعلاً وإحداثيات معروفة فقط (لا نقاط وهمية).
+    الأولوية لمتوسط إحداثيات جلساتها المسجلة (latitude/longitude)، وإلا مركز الدولة من الجدول أعلاه.
+    تُرجع (نقاط, عدد الدول التي بلا إحداثيات).
+    """
+    session_coords = {
+        r['country__code']: (float(r['lat']), float(r['lng']))
+        for r in VisitorSession.objects.exclude(latitude=None).exclude(longitude=None).exclude(country=None)
+        .values('country__code').annotate(lat=Avg('latitude'), lng=Avg('longitude'))
+    }
+    points, missing = [], 0
+    for c in countries_data:
+        if not c.get('visits'):
+            continue
+        coords = session_coords.get(c['code'])
+        if coords is None and c['code'] in COUNTRY_CENTROIDS:
+            coords = (COUNTRY_CENTROIDS[c['code']]['lat'], COUNTRY_CENTROIDS[c['code']]['lng'])
+        if coords is None:
+            missing += 1
+            continue
+        points.append({'name': c['name'], 'lat': round(coords[0], 4), 'lng': round(coords[1], 4), 'visits': c['visits']})
+    return points, missing
 
 
 def get_hourly_analytics(start_date):
@@ -437,6 +469,8 @@ def render_report(request, template_name, title, context, tables):
             'title': t_title,
             'columns': [label for _, label in cols],
             'rows': [[row.get(key, '') if isinstance(row, dict) else getattr(row, key, '') for key, _ in cols] for row in rows],
+            # (تسمية العمود, القيمة): تُستخدم في data-label ليتحول الجدول لبطاقات على الموبايل
+            'cells': [[(label, row.get(key, '') if isinstance(row, dict) else getattr(row, key, '')) for key, label in cols] for row in rows],
         }
         for t_title, rows, cols in tables
     ]
@@ -492,6 +526,8 @@ def legacy_analytics_dashboard(request):
     
     # أفضل الصفحات
     top_pages = get_top_pages()
+    for page in top_pages:
+        page['avg_time_text'] = traffic._fmt_duration(page['avg_time'])
     
     # أحدث الجلسات
     recent_sessions = get_recent_sessions()
@@ -508,8 +544,24 @@ def legacy_analytics_dashboard(request):
     # أوقات الذروة
     peak_time_data = calculate_peak_time(hourly_data, 'hour')
     
+    # رسم آخر 30 يوماً (الجلسات/المشاهدات) وتوزيع الساعات (آخر 7 أيام): كلها من قاعدة البيانات
+    daily_rows = [{'label': d['date'].strftime('%m/%d'), 'sessions': d['sessions'], 'pageviews': d['pageviews'] or 0}
+                  for d in get_daily_analytics(today - timedelta(days=29))]
+    daily_chart = {'type': 'line', 'labels': [r['label'] for r in daily_rows], 'datasets': [
+        {'label': 'الجلسات', 'data': [r['sessions'] for r in daily_rows], 'color': '--kz-s1', 'fill': True},
+        {'label': 'المشاهدات', 'data': [r['pageviews'] for r in daily_rows], 'color': '--kz-s2'}]}
+    hourly_chart = {'type': 'bar', 'labels': [h['hour_display'] for h in hourly_data], 'datasets': [
+        {'label': 'الجلسات', 'data': [h['sessions'] for h in hourly_data], 'color': '--kz-s1'}]}
+    map_points, map_missing = get_map_points(countries_data)
+    stats['avg_duration_display'] = traffic._fmt_duration(avg_session_duration)
+
     context = {
         'stats': stats,
+        'daily_rows': daily_rows,
+        'daily_chart': daily_chart,
+        'hourly_chart': hourly_chart,
+        'map_points': map_points,
+        'map_missing': map_missing,
         'monthly_data': monthly_data,
         'countries_data': countries_data,
         'time_analytics': time_analytics,

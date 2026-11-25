@@ -1,0 +1,37 @@
+{% extends "sections/_section_base.html" %}{% load ui sections %}
+{% block page_title %}{{ author_name }} — كاتب{% endblock %}
+{% block meta_description %}منشورات {{ author_name }} على {{ url_media.site_name|default:"كنوز" }}.{% endblock %}
+{% block scene %}ambient{% endblock %}
+{% block pagehead %}
+<header class="kz-pagehead">
+    <div class="kz-container">
+        <div class="kz-author">
+            {% if author.profile.profile_image %}
+            <img class="kz-author__avatar" src="{{ author.profile.profile_image.url }}" alt="" width="96" height="96" decoding="async">
+            {% else %}
+            <span class="kz-author__avatar kz-author__avatar--initial" aria-hidden="true">{{ author_initial }}</span>
+            {% endif %}
+            <div class="min-w-0">
+                <p class="kz-eyebrow mb-2">{% icon "user" %}كاتب</p>
+                <h1 class="text-3xl md:text-5xl font-extrabold leading-tight" dir="auto">{{ author_name }}</h1>
+                {% if author.profile.bio %}<p class="mt-3 text-lg text-ink-2 max-w-2xl" dir="auto">{{ author.profile.bio|truncatechars:400|linebreaksbr }}</p>{% endif %}
+            </div>
+        </div>
+    </div>
+</header>
+{% endblock %}
+
+{% block filterbar %}
+<section class="kz-container mb-6" aria-label="ترتيب المنشورات">
+    <form method="get" action="{{ request.path }}" class="kz-filterbar__fields">
+        <div class="kz-filterbar__field">
+            <label for="f-sort" class="kz-label">ترتيب النتائج</label>
+            <select id="f-sort" name="sort" class="kz-select" data-autosubmit>{% opt "newest" current_sort "الأحدث" %}{% opt "popular" current_sort "الأكثر مشاهدة" %}</select>
+        </div>
+        <noscript><button type="submit" class="kz-btn kz-btn-secondary kz-btn-sm">تطبيق</button></noscript>
+    </form>
+</section>
+{% endblock %}
+{% block results_title %}منشورات {{ author_name }}{% endblock %}
+{% block results_unit %}منشور{% endblock %}
+{% block add_label %}منشور جديد{% endblock %}

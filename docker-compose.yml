@@ -4,7 +4,6 @@ services:
     restart: always
     volumes:
       # الصور المرفوعة في volume دائم: Dokploy يحذف مجلد الكود ويعيد استنساخه عند كل نشر
-      # (كان ./:/usr/src/app فكانت الصور المرفوعة من لوحة التحكم تضيع مع كل نشر).
       - kunooz-media:/usr/src/app/media
       - django-folder:/s3files
     env_file:
@@ -17,11 +16,28 @@ services:
       DB_HOST: kunooz-db
       DB_PORT: 5432
       LOCAL: "False"
-    command: gunicorn --chdir /usr/src/app --timeout 320 --workers ${GUNICORN_WORKERS:-25} --access-logfile /dev/stdout --error-logfile /dev/stderr --bind :80 kunooz.wsgi:application
+      REDIS_URL: redis://kunooz-redis:6379/1
+    # الحاوية تعمل بمستخدم غير root وتسمع على 80 (نفس المنفذ الذي يوجّه له Traefik/Dokploy)
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    # عمال sync قليلون (كل واحد ≈ 100-150MB). ارفع GUNICORN_WORKERS حسب الأنوية: ≈ 2×CPU+1
+    command: >
+      gunicorn --chdir /usr/src/app --timeout 120
+      --workers ${GUNICORN_WORKERS:-5} --worker-tmp-dir /dev/shm
+      --max-requests 1000 --max-requests-jitter 100
+      --access-logfile /dev/stdout --error-logfile /dev/stderr
+      --bind :80 kunooz.wsgi:application
     depends_on:
-      - kunooz-db
+      kunooz-db:
+        condition: service_healthy
+      kunooz-redis:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
 
   kunooz-db:
+    # لا تغيّر الصورة إلى alpine: اختلاف مكتبة الترتيب (collation) يفسد الفهارس على بيانات موجودة
     image: postgres:17
     expose:
       - 5432
@@ -29,19 +45,35 @@ services:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
-      POSTGRES_MAX_CONNECTIONS: 2000
+    command: postgres -c max_connections=200
     volumes:
       - postgresql_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: always
+
+  # كاش مشترك بين العمال (rate limit، عدّاد المشاهدات، وضع الصيانة، كاش الإعلانات). بيانات مؤقتة: لا persistence
+  kunooz-redis:
+    image: redis:7-alpine
+    command: redis-server --save "" --appendonly no --maxmemory 128mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     restart: always
 
 networks:
   default:
     # شبكة بعنوان ثابت: Docker على السيرفر استنفد عناوين الشبكات الافتراضية
     # ("all predefined address pools have been fully subnetted") فكان يفشل إنشاء شبكة المشروع.
-    # النطاق خارج النطاقات الافتراضية لـ Docker فلا يحتاج للـ pool.
+    # النطاق خارج النطاقات الافتراضية لـ Docker. غيّره عبر KUNOOZ_SUBNET إن تصادم (مثلاً عند تشغيل staging بجانب الإنتاج).
     ipam:
       config:
-        - subnet: 10.201.77.0/24
+        - subnet: ${KUNOOZ_SUBNET:-10.201.77.0/24}
 
 volumes:
   postgresql_data:

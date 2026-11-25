@@ -430,6 +430,10 @@ def ads_report(request):
         'totals': {'imp': totals['i'] or 0, 'clk': totals['c'] or 0,
                    'ctr': round((totals['c'] or 0) * 100 / totals['i'], 2) if totals['i'] else 0},
         'daily': daily,
+        # رسم الظهور/النقرات اليومي (لـ Chart.js عبر json_script؛ الألوان من tokens الموقع في analytics.ts)
+        'daily_chart': {'type': 'line', 'labels': [d['date'].strftime('%m/%d') for d in daily], 'datasets': [
+            {'label': 'مرات الظهور', 'data': [d['i'] or 0 for d in daily], 'color': '--kz-s1', 'fill': True},
+            {'label': 'النقرات', 'data': [d['c'] or 0 for d in daily], 'color': '--kz-s2'}]},
         'range_key': key,
         'ranges': RANGES,
     })

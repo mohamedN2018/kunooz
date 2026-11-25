@@ -1,0 +1,190 @@
+{% load ui %}{% comment %}
+نموذج المحرر المشترك لإنشاء/تعديل منشور. يُضمَّن من create_post.html و edit_post.html.
+السياق: form، can_publish، وعند التعديل: post و revisions (وجود post = وضع التعديل).
+العقود: form#postForm، أسماء الأزرار save_draft|submit_review|publish_now، حقول id_*، textarea[data-rich-editor]، multipart + CSRF.
+السلوك في frontend/src/entries/editor.ts (معاينة الصور/العدّادات/SEO) و static/js/post-editor.js (Jodit).
+{% endcomment %}
+{% if form.errors %}
+<div class="kz-alert kz-alert-error" role="alert">
+    {% icon "x-circle" %}
+    <div class="flex-1">
+        <p class="font-extrabold">يوجد أخطاء تمنع الحفظ:</p>
+        <ul class="list-disc ps-5 mt-1 font-medium space-y-0.5">
+            {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
+            {% for field in form %}{% for err in field.errors %}<li><a href="#{{ field.id_for_label }}" data-focus-field="{{ field.id_for_label }}" class="underline underline-offset-4">{{ field.label }}</a>: {{ err }}</li>{% endfor %}{% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
+
+<form id="postForm" method="post" enctype="multipart/form-data" class="space-y-5">
+    {% csrf_token %}
+
+    {# ===== شريط الإجراءات اللاصق ===== #}
+    <div class="kz-editor-bar" data-editor-bar role="group" aria-label="إجراءات المنشور">
+        <div class="kz-editor-bar__status">
+            {% if post %}
+                {% if post.is_scheduled %}<span class="kz-badge kz-badge-info">{% icon "clock" %}مجدول {{ post.publish_date|date:"Y-m-d H:i" }}</span>
+                {% elif post.status == 'published' %}<span class="kz-badge kz-badge-success">منشور</span>
+                {% elif post.status == 'draft' %}<span class="kz-badge kz-badge-warning">مسودة</span>
+                {% elif post.status == 'review' %}<span class="kz-badge kz-badge-info">قيد المراجعة</span>
+                {% else %}<span class="kz-badge">{{ post.get_status_display }}</span>{% endif %}
+                <span class="text-sm text-muted font-medium kz-num hidden sm:inline">آخر تحديث {{ post.updated_at|date:"Y-m-d H:i" }}</span>
+            {% else %}
+                <span class="kz-badge kz-badge-warning">منشور جديد</span>
+                <span class="text-sm text-muted font-medium hidden sm:inline">لم يُحفظ بعد</span>
+            {% endif %}
+        </div>
+        <div class="kz-editor-bar__actions">
+            {% if post and post.status == 'published' or post and post.status == 'private' or post and post.status == 'archived' %}
+            <button type="submit" name="save_changes" class="kz-btn kz-btn-primary">{% icon "save" %}حفظ التغييرات</button>
+            {% endif %}
+            <button type="submit" name="save_draft" class="kz-btn kz-btn-secondary">{% icon "file-text" %}<span class="sm:hidden">مسودة</span><span class="hidden sm:inline">{% if post and post.status == 'published' %}إلغاء النشر (مسودة){% else %}حفظ كمسودة{% endif %}</span></button>
+            {% if not post or post.status != 'published' and post.status != 'review' %}
+            <button type="submit" name="submit_review" class="kz-btn kz-btn-secondary">{% icon "send" %}<span class="sm:hidden">مراجعة</span><span class="hidden sm:inline">إرسال للمراجعة</span></button>
+            {% endif %}
+            {% if can_publish and not post or can_publish and post.status != 'published' %}
+            <button type="submit" name="publish_now" class="kz-btn kz-btn-primary">{% icon "rocket" %}نشر{% if post %} الآن{% endif %}</button>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if post %}
+    <p class="kz-meta-list">
+        <span><strong class="kz-num">{{ post.views }}</strong> مشاهدة</span>
+        <span>أُنشئ في <strong class="kz-num">{{ post.created_at|date:"Y-m-d" }}</strong></span>
+        {% if post.status == 'published' and not post.is_scheduled %}
+        <a href="{% url 'post_detail' post.slug %}" target="_blank" rel="noopener" class="text-brand font-bold hover:underline">{% icon "external" %}عرض المنشور</a>
+        {% else %}
+        <a href="{% url 'post_preview' post.id %}" target="_blank" rel="noopener" class="text-brand font-bold hover:underline">{% icon "eye" %}معاينة (لا تُنشر)</a>
+        {% endif %}
+        <a href="{% url 'my_posts' %}" class="hover:text-brand">{% icon "list" %}كل منشوراتي</a>
+    </p>
+    {% endif %}
+
+    <div class="kz-tabs" data-tabs>
+        <div role="tablist" aria-label="أقسام المنشور">
+            <button type="button" role="tab" id="tab-basic" data-tab="basic" aria-controls="panel-basic" aria-selected="true">{% icon "info" %} الأساسيات</button>
+            <button type="button" role="tab" id="tab-content" data-tab="content" aria-controls="panel-content" aria-selected="false" tabindex="-1">{% icon "text" %} المحتوى</button>
+            <button type="button" role="tab" id="tab-seo" data-tab="seo" aria-controls="panel-seo" aria-selected="false" tabindex="-1">{% icon "search" %} محركات البحث</button>
+            <button type="button" role="tab" id="tab-advanced" data-tab="advanced" aria-controls="panel-advanced" aria-selected="false" tabindex="-1">{% icon "settings" %} متقدم</button>
+        </div>
+
+        {# ---------- الأساسيات ---------- #}
+        <section role="tabpanel" id="panel-basic" aria-labelledby="tab-basic" class="pt-6" tabindex="0">
+            <div class="kz-card kz-card-pad grid md:grid-cols-2 gap-x-6 gap-y-5">
+                <div class="kz-field md:col-span-2">
+                    <div class="flex items-end justify-between gap-3"><label for="id_title" class="kz-label">{{ form.title.label }}<span class="text-danger" aria-hidden="true"> *</span></label><span class="kz-help kz-num !mt-0 mb-1.5" dir="ltr" data-counter-for="id_title" aria-hidden="true"></span></div>
+                    {{ form.title }}
+                    {% for err in form.title.errors %}<p class="kz-error" role="alert">{{ err }}</p>{% endfor %}
+                </div>
+
+                {% include "components/form_field.html" with field=form.category %}
+                {% if form.subtype %}{% include "components/form_field.html" with field=form.subtype %}{% endif %}
+
+                <div class="kz-field kz-img-slot">
+                    <label for="id_featured_image" class="kz-label">الصورة الرئيسية</label>
+                    <div class="kz-img-slot__frame">
+                        <img id="preview-featured" alt="معاينة الصورة الرئيسية" width="640" height="360"{% if post.featured_image %} src="{{ post.featured_image.url }}"{% else %} hidden{% endif %}>
+                        <span class="kz-img-slot__empty">{% icon "image" %}لم تُرفع صورة بعد</span>
+                    </div>
+                    {{ form.featured_image }}
+                    <p class="kz-help">تظهر أعلى المنشور وعند المشاركة. يُفضّل عرضية بنسبة 16:9 وبحد أقصى 5 ميجابايت.</p>
+                    {% for err in form.featured_image.errors %}<p class="kz-error" role="alert">{{ err }}</p>{% endfor %}
+                </div>
+                <div class="kz-field kz-img-slot">
+                    <label for="id_image" class="kz-label">صورة بديلة للقوائم</label>
+                    <div class="kz-img-slot__frame">
+                        <img id="preview-image" alt="معاينة الصورة البديلة" width="640" height="360"{% if post.image %} src="{{ post.image.url }}"{% else %} hidden{% endif %}>
+                        <span class="kz-img-slot__empty">{% icon "image" %}اختيارية</span>
+                    </div>
+                    {{ form.image }}
+                    <p class="kz-help">تُستخدم في البطاقات إن لم تُرفع صورة رئيسية.</p>
+                    {% for err in form.image.errors %}<p class="kz-error" role="alert">{{ err }}</p>{% endfor %}
+                </div>
+
+                {% include "components/form_field.html" with field=form.status hint="تُطبَّق الحالة المختارة عند «حفظ التغييرات»؛ أزرار المسودة والمراجعة والنشر تحدد الحالة مباشرة." %}
+                {% include "components/form_field.html" with field=form.publish_date hint="اتركه فارغاً للنشر فوراً، أو اختر تاريخاً مستقبلياً لجدولة النشر." %}
+                {% include "components/form_field.html" with field=form.tags_input icon="tags" %}
+                {% include "components/form_field.html" with field=form.deadline hint="اختياري — للمنح والتدريبات: آخر موعد للتقديم." %}
+            </div>
+        </section>
+
+        {# ---------- المحتوى ---------- #}
+        <section role="tabpanel" id="panel-content" aria-labelledby="tab-content" class="pt-6" tabindex="0">
+            <div class="kz-card kz-card-pad space-y-5">
+                <div class="kz-field">
+                    <div class="flex items-end justify-between gap-3"><label for="id_excerpt" class="kz-label">{{ form.excerpt.label }}</label><span class="kz-help kz-num !mt-0 mb-1.5" dir="ltr" data-counter-for="id_excerpt" aria-hidden="true"></span></div>
+                    {{ form.excerpt }}
+                    <p class="kz-help">ملخص قصير يظهر في البطاقات ونتائج البحث.</p>
+                    {% for err in form.excerpt.errors %}<p class="kz-error" role="alert">{{ err }}</p>{% endfor %}
+                </div>
+                <div class="kz-field">
+                    <label for="id_content" class="kz-label">{{ form.content.label }}<span class="text-danger" aria-hidden="true"> *</span></label>
+                    {{ form.content }}
+                    {% for err in form.content.errors %}<p class="kz-error" role="alert">{{ err }}</p>{% endfor %}
+                </div>
+            </div>
+        </section>
+
+        {# ---------- محركات البحث ---------- #}
+        <section role="tabpanel" id="panel-seo" aria-labelledby="tab-seo" class="pt-6" tabindex="0">
+            <div class="kz-card kz-card-pad space-y-5">
+                <div>
+                    <p class="kz-label">معاينة نتيجة البحث</p>
+                    <div class="kz-card kz-seo-snippet" aria-label="معاينة تقريبية لظهور المنشور في جوجل">
+                        <div class="kz-seo-snippet__url">{{ request.get_host }} › post</div>
+                        <div class="kz-seo-snippet__title" dir="auto" data-seo-preview-title></div>
+                        <div class="kz-seo-snippet__desc" dir="auto" data-seo-preview-desc></div>
+                    </div>
+                </div>
+                <div class="kz-field">
+                    <div class="flex items-end justify-between gap-3"><label for="id_seo_title" class="kz-label">{{ form.seo_title.label }}</label><span class="kz-help kz-num !mt-0 mb-1.5" dir="ltr" data-counter-for="id_seo_title" aria-hidden="true"></span></div>
+                    {{ form.seo_title }}
+                    <p class="kz-help">الأمثل حتى 60 حرفاً. إن تُرك فارغاً يُستخدم عنوان المنشور.</p>
+                    {% for err in form.seo_title.errors %}<p class="kz-error" role="alert">{{ err }}</p>{% endfor %}
+                </div>
+                <div class="kz-field">
+                    <div class="flex items-end justify-between gap-3"><label for="id_seo_description" class="kz-label">{{ form.seo_description.label }}</label><span class="kz-help kz-num !mt-0 mb-1.5" dir="ltr" data-counter-for="id_seo_description" aria-hidden="true"></span></div>
+                    {{ form.seo_description }}
+                    <p class="kz-help">الأمثل حتى 160 حرفاً. إن تُرك فارغاً يُستخدم الملخص.</p>
+                    {% for err in form.seo_description.errors %}<p class="kz-error" role="alert">{{ err }}</p>{% endfor %}
+                </div>
+                {% include "components/form_field.html" with field=form.seo_keywords hint="افصل الكلمات بفواصل." %}
+            </div>
+        </section>
+
+        {# ---------- متقدم ---------- #}
+        <section role="tabpanel" id="panel-advanced" aria-labelledby="tab-advanced" class="pt-6" tabindex="0">
+            <div class="kz-card kz-card-pad grid md:grid-cols-2 gap-x-6 gap-y-5">
+                {% include "components/form_field.html" with field=form.link icon="link" hint="رابط التنزيل أو التقديم أو المصدر الخارجي." %}
+                {% include "components/form_field.html" with field=form.link_delay hint="ثواني الانتظار قبل فتح الرابط (0 – 300)." %}
+            </div>
+        </section>
+    </div>
+</form>
+
+{% if post %}
+<section class="kz-card kz-card-pad mt-8" id="revisions" aria-labelledby="revisions-title">
+    <h2 id="revisions-title" class="text-lg font-extrabold flex items-center gap-2">{% icon "history" %}النسخ السابقة</h2>
+    <p class="text-sm text-muted mb-4">تُحفظ نسخة تلقائياً قبل كل تعديل (آخر 20 نسخة). الاسترجاع يحفظ النسخة الحالية أولاً فلا يضيع شيء.</p>
+    {% if revisions %}
+    <ul class="divide-y divide-line">
+        {% for rev in revisions %}
+        <li class="py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+                <div class="font-bold truncate" dir="auto">{{ rev.title }}</div>
+                <div class="text-xs text-muted kz-num">{{ rev.created_at|date:"Y/m/d H:i" }} — {{ rev.get_status_display }}{% if rev.edited_by %} — {{ rev.edited_by.get_full_name|default:rev.edited_by.username }}{% endif %}</div>
+            </div>
+            <form method="post" action="{% url 'restore_revision' post.id rev.id %}" data-confirm="استرجاع هذه النسخة؟ ستُحفظ الحالية في السجل.">
+                {% csrf_token %}
+                <button type="submit" class="kz-btn kz-btn-secondary kz-btn-sm">{% icon "undo" %}استرجاع</button>
+            </form>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-muted">لا توجد نسخ سابقة بعد؛ ستظهر هنا بعد أول تعديل.</p>
+    {% endif %}
+</section>
+{% endif %}

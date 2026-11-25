@@ -1,143 +1,62 @@
-{% extends "base.html" %}
-{% block content %}
+{% extends "layouts/app.html" %}{% load ui %}
+{% block title %}إدارة التعليقات - كنوز{% endblock %}
+{% block app_title %}إدارة التعليقات{% endblock %}
+{% block app_lead %}مراجعة التعليقات واعتمادها أو حذفها فردياً أو دفعة واحدة{% endblock %}
+{% block app_body %}
+<div class="kz-dash space-y-6">
+    <section aria-label="ملخص التعليقات" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {% include "components/stat_card.html" with label="إجمالي التعليقات" value=total_comments icon="message" %}
+        {% include "components/stat_card.html" with label="معتمدة" value=approved_comments icon="check-circle" %}
+        {% include "components/stat_card.html" with label="قيد المراجعة" value=pending_comments icon="hourglass" %}
+    </section>
 
-<div class="max-w-7xl mx-auto px-4 py-6">
-
-    <!-- العنوان + الإحصائيات -->
-    <div class="mb-6">
-        <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100">
-            إدارة التعليقات
-        </h1>
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-            مراجعة، اعتماد أو حذف التعليقات
-        </p>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
-            <div class="bg-white dark:bg-gray-900 border dark:border-gray-700 rounded-lg p-4">
-                <p class="text-sm text-gray-500 dark:text-gray-400">إجمالي التعليقات</p>
-                <p class="text-2xl font-bold text-gray-800 dark:text-white">
-                    {{ total_comments }}
-                </p>
-            </div>
-
-            <div class="bg-white dark:bg-gray-900 border dark:border-gray-700 rounded-lg p-4">
-                <p class="text-sm text-gray-500 dark:text-gray-400">تمت الموافقة</p>
-                <p class="text-2xl font-bold text-green-600">
-                    {{ approved_comments }}
-                </p>
-            </div>
-
-            <div class="bg-white dark:bg-gray-900 border dark:border-gray-700 rounded-lg p-4">
-                <p class="text-sm text-gray-500 dark:text-gray-400">قيد المراجعة</p>
-                <p class="text-2xl font-bold text-yellow-500">
-                    {{ pending_comments }}
-                </p>
-            </div>
+    <form method="post" id="bulk-form" aria-label="إجراءات جماعية على التعليقات" class="space-y-3">
+        {% csrf_token %}
+        <div class="kz-toolbar">
+            <button type="submit" formaction="{% url 'control_comments_bulk_approve' %}" class="kz-btn kz-btn-primary kz-btn-sm">{% icon "check" %}قبول المحدد</button>
+            <button type="submit" formaction="{% url 'control_comments_bulk_delete' %}" class="kz-btn kz-btn-danger kz-btn-sm" data-confirm="هل تريد حذف التعليقات المحددة نهائياً؟">{% icon "trash" %}حذف المحدد</button>
+            <span class="text-sm text-muted">حدّد التعليقات من العمود الأول ثم اختر الإجراء.</span>
         </div>
+        <div class="kz-table-wrap">
+            <table class="kz-table kz-table-stack">
+                <thead>
+                    <tr>
+                        <th scope="col"><input type="checkbox" class="kz-check" data-select-all aria-label="تحديد كل التعليقات في هذه الصفحة"></th>
+                        <th scope="col">الاسم</th><th scope="col">التعليق</th><th scope="col">المنشور</th>
+                        <th scope="col">الحالة</th><th scope="col">التاريخ</th><th scope="col"><span class="sr-only">إجراءات</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for comment in comments %}
+                    <tr>
+                        <td data-label="تحديد"><input type="checkbox" class="kz-check" name="comment_ids" value="{{ comment.id }}" data-select-item aria-label="تحديد تعليق {{ comment.name }}"></td>
+                        <td data-label="الاسم"><span dir="auto">{{ comment.name }}<div class="text-xs text-muted" dir="ltr">{{ comment.email }}</div></span></td>
+                        <td data-label="التعليق" class="kz-cell-wrap max-w-sm"><span dir="auto">{{ comment.content|truncatechars:140 }}</span></td>
+                        <td data-label="المنشور" class="kz-cell-wrap"><span dir="auto"><a class="text-brand underline" href="{% url 'post_preview' comment.post.id %}" target="_blank" rel="noopener">{{ comment.post.title|truncatechars:34 }}</a></span></td>
+                        <td data-label="الحالة">{% if comment.is_approved %}<span class="kz-badge kz-badge-success">{% icon "check-circle" %}معتمد</span>{% else %}<span class="kz-badge kz-badge-warning">{% icon "hourglass" %}قيد المراجعة</span>{% endif %}</td>
+                        <td data-label="التاريخ" class="kz-num"><span dir="ltr">{{ comment.created_at|date:"Y-m-d" }}</span></td>
+                        <td class="kz-actions">
+                            <div class="flex flex-wrap gap-1.5">
+                                {% if not comment.is_approved %}<button type="submit" form="approve-{{ comment.id }}" class="kz-btn kz-btn-primary kz-btn-sm">{% icon "check" %}قبول<span class="sr-only"> تعليق {{ comment.name }}</span></button>{% endif %}
+                                <button type="submit" form="reject-{{ comment.id }}" class="kz-btn kz-btn-danger kz-btn-sm" data-confirm="هل تريد حذف هذا التعليق نهائياً؟">{% icon "trash" %}حذف<span class="sr-only"> تعليق {{ comment.name }}</span></button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7">لا توجد تعليقات حالياً</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </form>
+
+    {# نماذج الإجراء الفردي خارج النموذج الجماعي (لا نماذج متداخلة)؛ الأزرار ترتبط بها بالسمة form #}
+    <div hidden>
+        {% for comment in comments %}
+        <form id="approve-{{ comment.id }}" method="post" action="{% url 'control_comment_approve' comment.id %}">{% csrf_token %}</form>
+        <form id="reject-{{ comment.id }}" method="post" action="{% url 'control_comment_reject' comment.id %}">{% csrf_token %}</form>
+        {% endfor %}
     </div>
-
-    <!-- جدول التعليقات -->
-    <div class="bg-white dark:bg-gray-900 border dark:border-gray-700 rounded-lg overflow-hidden">
-
-        <table class="min-w-full text-sm">
-            <thead class="bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
-                <tr>
-                    <th class="px-4 py-3 text-right">المستخدم</th>
-                    <th class="px-4 py-3 text-right">التعليق</th>
-                    <th class="px-4 py-3 text-right">المقال</th>
-                    <th class="px-4 py-3 text-center">الحالة</th>
-                    <th class="px-4 py-3 text-center">التاريخ</th>
-                    <th class="px-4 py-3 text-center">إجراءات</th>
-                </tr>
-            </thead>
-
-            <tbody class="divide-y dark:divide-gray-700">
-                {% for comment in comments %}
-                <tr class="hover:bg-gray-50 dark:hover:bg-gray-800 transition">
-                    <td class="px-4 py-3 text-gray-800 dark:text-gray-200">
-                        {{ comment.name }}
-                        <div class="text-xs text-gray-500 dark:text-gray-400">{{ comment.email }}</div>
-                    </td>
-
-                    <td class="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-md truncate">
-                        {{ comment.content }}
-                    </td>
-
-                    <td class="px-4 py-3 text-blue-600 dark:text-blue-400">
-                        <a href="{% url 'post_detail' comment.post.slug %}" target="_blank">
-                            {{ comment.post.title|truncatechars:30 }}
-                        </a>
-                    </td>
-
-                    <td class="px-4 py-3 text-center">
-                        {% if comment.is_approved %}
-                            <span class="px-2 py-1 text-xs rounded bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">
-                                مقبول
-                            </span>
-                        {% else %}
-                            <span class="px-2 py-1 text-xs rounded bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300">
-                                قيد المراجعة
-                            </span>
-                        {% endif %}
-                    </td>
-
-                    <td class="px-4 py-3 text-center text-gray-500 dark:text-gray-400">
-                        {{ comment.created_at|date:"Y-m-d" }}
-                    </td>
-
-                    <td class="px-4 py-3 text-center flex justify-center gap-2">
-                        {% if not comment.is_approved %}
-                        <form method="post" action="{% url 'control_comment_approve' comment.id %}">
-                            {% csrf_token %}
-                            <button type="submit" class="px-3 py-1 text-xs rounded bg-green-600 text-white hover:bg-green-700">
-                                قبول
-                            </button>
-                        </form>
-                        {% endif %}
-
-                        <form method="post" action="{% url 'control_comment_reject' comment.id %}"
-                              onsubmit="return confirm('هل تريد حذف هذا التعليق نهائياً؟');">
-                            {% csrf_token %}
-                            <button type="submit" class="px-3 py-1 text-xs rounded bg-red-600 text-white hover:bg-red-700">
-                                حذف
-                            </button>
-                        </form>
-                    </td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="6" class="px-4 py-6 text-center text-gray-500 dark:text-gray-400">
-                        لا توجد تعليقات حالياً
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-
-    <!-- Pagination -->
-    {% if comments.has_other_pages %}
-    <div class="flex justify-center mt-6 gap-2">
-        {% if comments.has_previous %}
-            <a href="?page={{ comments.previous_page_number }}"
-               class="px-3 py-1 rounded bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200">
-                السابق
-            </a>
-        {% endif %}
-
-        <span class="px-4 py-1 text-sm text-gray-600 dark:text-gray-300">
-            صفحة {{ comments.number }} من {{ comments.paginator.num_pages }}
-        </span>
-
-        {% if comments.has_next %}
-            <a href="?page={{ comments.next_page_number }}"
-               class="px-3 py-1 rounded bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200">
-                التالي
-            </a>
-        {% endif %}
-    </div>
-    {% endif %}
-
+    {% include "components/pagination.html" with page_obj=comments %}
 </div>
-
 {% endblock %}

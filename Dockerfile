@@ -1,5 +1,20 @@
-# Kunooz — صورة الإنتاج (Dokploy / docker compose)
-FROM python:3.11.3-alpine
+# Kunooz — صورة الإنتاج (Dokploy / docker compose) — متعددة المراحل
+#   1) assets: Node يبني الواجهة (Vite + Tailwind v4 + three/gsap) → static/dist
+#   2) runtime: Python بدون أدوات بناء، يعمل بمستخدم غير root
+
+# ---------- 1) الواجهة ----------
+FROM node:24-alpine AS assets
+WORKDIR /build
+COPY frontend/package.json frontend/package-lock.json frontend/
+RUN cd frontend && npm ci --no-audit --no-fund
+# Tailwind يمسح القوالب وملفات الوسوم لاستخراج الكلاسات المستخدمة
+COPY frontend frontend
+COPY templates templates
+COPY core/templatetags core/templatetags
+RUN cd frontend && npm run build
+
+# ---------- 2) التشغيل ----------
+FROM python:3.11-alpine AS runtime
 
 WORKDIR /usr/src/app
 
@@ -9,31 +24,34 @@ ENV TZ=Africa/Cairo \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# مكتبات psycopg2 و Pillow، و pg_isready لانتظار قاعدة البيانات
-RUN apk add --no-cache \
-    build-base gcc python3-dev musl-dev libffi-dev openssl-dev \
-    tzdata postgresql-dev postgresql-client \
-    jpeg-dev zlib-dev libwebp-dev
+# pg_isready (انتظار القاعدة) + pg_dump (نسخ احتياطي) + tzdata. لا gcc: كل الحزم تأتي wheels جاهزة (musllinux).
+RUN apk add --no-cache tzdata postgresql-client libjpeg-turbo libwebp zlib
 
-RUN pip3 install --upgrade pip pipenv
+COPY requirements.txt ./
+RUN pip install --only-binary=:all: -r requirements.txt
 
-# المتطلبات أولاً (طبقة مخزنة؛ لا يُعاد التثبيت إلا عند تغيّر Pipfile.lock)
-COPY Pipfile Pipfile.lock ./
-RUN pipenv requirements > /tmp/requirements.txt \
-    && pip3 install -r /tmp/requirements.txt
+# مستخدم غير root
+RUN addgroup -S app && adduser -S -G app -h /usr/src/app app
 
-COPY . .
+COPY --chown=app:app . .
+COPY --from=assets --chown=app:app /build/static/dist static/dist
 
-# ملفات static تُجمع وقت البناء وتُخدم عبر WhiteNoise.
+# ملفات static تُجمع وقت البناء (--clear يمسح أي بقايا) وتُخدم عبر WhiteNoise.
 # الصور الموجودة في git تُحفظ في media-seed لأن media/ يُغطى بالـ volume الدائم وقت التشغيل.
 RUN MY_SECRET_KEY=build-only-not-a-secret LOCAL=True DEBUG=False \
         python manage.py collectstatic --noinput --clear --verbosity 0 \
     && cp -a media media-seed \
     && sed -i 's/\r$//' scripts/*.sh \
     && chmod +x scripts/*.sh \
-    && mkdir -p /s3files
+    && mkdir -p /s3files media \
+    && chown -R app:app /s3files media media-seed staticfiles
 
+USER app
 EXPOSE 80
+
+# 80 يتطلب net.ipv4.ip_unprivileged_port_start=0 (مضبوط في docker-compose.yml) كي لا نغيّر منفذ Traefik/Dokploy
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:80/health', timeout=4).status == 200 else 1)"
 
 ENTRYPOINT ["/usr/src/app/scripts/entrypoint.sh"]
 CMD ["gunicorn", "--chdir", "/usr/src/app", "--access-logfile", "-", "--error-logfile", "-", "--bind", "0.0.0.0:80", "kunooz.wsgi:application"]

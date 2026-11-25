@@ -1,0 +1,9 @@
+{% comment %}شريط مميّز أعلى النتائج: items (منشورات حقيقية فقط)، title، icon. يظهر في الصفحة الأولى بلا تصفية. التخطيط الأفقي من [data-view-mode="list"].{% endcomment %}{% load ui %}
+{% if items and posts.number == 1 and not active_filters %}
+<section class="mb-10" aria-labelledby="featured-title">
+    <h2 id="featured-title" class="text-xl font-extrabold mb-4 flex items-center gap-2 text-[color:var(--c-ink)]">{% icon icon %}<span class="text-ink">{{ title }}</span></h2>
+    <div class="grid gap-5 lg:grid-cols-2" data-view-mode="list">
+        {% for post in items %}{% include "components/post_card.html" with post=post index=forloop.counter0 show_author=show_author %}{% endfor %}
+    </div>
+</section>
+{% endif %}

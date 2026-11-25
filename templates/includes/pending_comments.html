@@ -1,0 +1,21 @@
+{% load ui %}{% comment %}
+تعليقات بانتظار المراجعة مع قبول/رفض عبر AJAX. المعاملات: comments (قائمة/QuerySet).
+تُرسل الأزرار POST إلى control_comment_approve / control_comment_reject (X-Requested-With) فيُزال الصف عند النجاح.
+{% endcomment %}
+<div hidden>{% csrf_token %}</div>
+{% for comment in comments %}
+<article class="kz-comment" id="comment-{{ comment.id }}" aria-label="تعليق من {{ comment.name }}">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <p class="font-bold" dir="auto">{{ comment.name }}</p>
+        <time class="text-xs text-muted" datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:"Y-m-d H:i" }}</time>
+    </div>
+    <p class="text-sm text-muted">على «<a class="underline hover:text-brand" href="{% url 'post_preview' comment.post.id %}" target="_blank" rel="noopener">{{ comment.post.title|truncatechars:50 }}</a>»</p>
+    <p class="kz-comment__text" dir="auto">{{ comment.content|truncatechars:220 }}</p>
+    <div class="flex flex-wrap gap-2">
+        <button type="button" class="kz-btn kz-btn-primary kz-btn-sm" data-ajax-post="{% url 'control_comment_approve' comment.id %}" data-remove="#comment-{{ comment.id }}" data-success="تم قبول التعليق">{% icon "check" %}قبول</button>
+        <button type="button" class="kz-btn kz-btn-danger kz-btn-sm" data-ajax-post="{% url 'control_comment_reject' comment.id %}" data-remove="#comment-{{ comment.id }}" data-confirm="هل تريد حذف هذا التعليق نهائياً؟" data-success="تم حذف التعليق">{% icon "trash" %}رفض وحذف</button>
+    </div>
+</article>
+{% empty %}
+<p class="kz-panel__sub py-10 text-center">{% icon "check-circle" %} لا توجد تعليقات بانتظار المراجعة</p>
+{% endfor %}

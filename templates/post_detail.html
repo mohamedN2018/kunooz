@@ -1,10 +1,7 @@
-{% extends 'base.html' %}
-{% load ad_tags %}
+{% extends 'base.html' %}{% load ui ad_tags seo_tags %}
 
 {% block title %}{{ post.display_title }} - كنوز{% endblock %}
-{% block extra_head %}
-    {% load seo_tags %}{% post_jsonld post url_media %}
-{% endblock %}
+{% block extra_head %}{% post_jsonld post url_media %}{% endblock %}
 
 {% block meta %}
     {% if is_preview %}<meta name="robots" content="noindex, nofollow">{% endif %}
@@ -25,564 +22,203 @@
     <meta name="twitter:title" content="{{ post.display_title }}">
     <meta name="twitter:description" content="{{ post.display_description|striptags|truncatechars:200 }}">
     {% if post.get_main_image %}<meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{{ post.get_main_image.url }}">{% endif %}
-
 {% endblock %}
 
+{% block scene %}article{% endblock %}
+{% block scene_tone %}{{ post.category.category_type }}{% endblock %}
+{% block page_entry %}{% vite_asset 'post' %}{% endblock %}
+
 {% block content %}
-<!-- رابط العودة -->
-<div class="container mx-auto px-4 py-6">
-    <div class="flex justify-between items-center">
-        <a href="{% url 'home' %}" class="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 font-medium">
-            <i class="fas fa-arrow-right mr-2"></i> العودة للرئيسية
-        </a>
-        
-        <div class="flex items-center space-x-3 space-x-reverse">
-            <span class="text-gray-500 dark:text-gray-400 text-sm">
-                <i class="fas fa-eye ml-1"></i> {{ post.views }} مشاهدة
-            </span>
-            <span class="text-gray-500 dark:text-gray-400 text-sm">
-                <i class="fas fa-comment ml-1"></i> {{ comments.count }} تعليق
-            </span>
-        </div>
-    </div>
-</div>
-<!-- المقال الرئيسي -->
-<article class="py-8">
-    <div class="container mx-auto px-4 max-w-4xl">
-        <!-- مسار التنقل -->
-        <nav aria-label="مسار التنقل" class="text-sm text-gray-500 dark:text-gray-400 mb-3">
-            <ol class="flex flex-wrap items-center gap-1">
-                <li><a href="{% url 'home' %}" class="hover:text-blue-600 dark:hover:text-blue-400">الرئيسية</a></li>
-                {% with ct=post.category.category_type %}{% if ct == 'courses' or ct == 'articles' or ct == 'grants' or ct == 'books' %}
-                <li aria-hidden="true">/</li>
-                <li><a href="{% url ct %}" class="hover:text-blue-600 dark:hover:text-blue-400">{{ post.category.get_category_type_display }}</a></li>
-                {% endif %}{% endwith %}
-                <li aria-hidden="true">/</li>
-                <li class="text-gray-700 dark:text-gray-300 truncate max-w-[16rem]" aria-current="page">{{ post.title }}</li>
-            </ol>
-        </nav>
-        <!-- العنوان -->
-        <h1 class="text-3xl md:text-4xl font-bold text-gray-800 dark:text-white mb-4 leading-tight">{{ post.title }}</h1>
-        
-        <!-- معلومات النشر -->
-        <div class="flex flex-wrap items-center justify-between mb-8 pb-6 border-b border-gray-200 dark:border-gray-700">
-            <div class="flex items-center space-x-4 space-x-reverse mb-4 md:mb-0">
-                <!-- صورة المؤلف -->
-                {% if post.author.profile.profile_image %}
-                <img src="{{ post.author.profile.profile_image.url }}" alt="{{ post.author.get_full_name }}" 
-                     class="w-12 h-12 rounded-full object-cover border-2 border-white dark:border-gray-800 shadow">
-                {% else %}
-                <div class="w-12 h-12 bg-gradient-to-r from-blue-400 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg shadow">
-                    {{ post.author_initial }}
-                </div>
-                {% endif %}
-                <div>
-                    <h4 class="font-bold text-gray-800 dark:text-white">{{ post.author_name }}</h4>
-                    <div class="flex items-center text-gray-500 dark:text-gray-400 text-sm">
-                        <i class="fas fa-calendar ml-2"></i>
-                        <span>{{ post.publish_date|date:"Y/m/d" }}</span>
-                        <i class="fas fa-clock mr-2 ml-4"></i>
-                        <span>{{ post.publish_date|time:"g:i A" }}</span>
-                        <i class="fas fa-folder mr-2 ml-4"></i>
-                        <span>{{ post.category.name }}</span>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- مشاركة -->
-            <div class="flex items-center space-x-2">
-                <span class="text-gray-500 dark:text-gray-400 text-sm ml-2">شارك:</span>
-                <div class="flex space-x-2">
-                    <button onclick="shareOnFacebook()" class="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center text-white hover:bg-blue-700 transition">
-                        <i class="fab fa-facebook-f"></i>
-                    </button>
-                    <button onclick="shareOnTwitter()" class="w-10 h-10 bg-blue-400 rounded-full flex items-center justify-center text-white hover:bg-blue-500 transition">
-                        <i class="fab fa-twitter"></i>
-                    </button>
-                    <button onclick="shareOnWhatsApp()" class="w-10 h-10 bg-green-600 rounded-full flex items-center justify-center text-white hover:bg-green-700 transition">
-                        <i class="fab fa-whatsapp"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-        
-        <!-- صورة المقال -->
-        {% if post.featured_image %}
-        <div class="mb-8 rounded-xl overflow-hidden shadow-lg">
-            <img src="{{ post.featured_image.url }}" alt="{{ post.title }}" fetchpriority="high" decoding="async"
-                 class="w-full h-auto max-h-[500px] object-cover">
-        </div>
-        {% elif post.image %}
-        <div class="mb-8 rounded-xl overflow-hidden shadow-lg">
-            <img src="{{ post.image.url }}" alt="{{ post.title }}" 
-                 class="w-full h-auto max-h-[500px] object-cover">
-        </div>
-        {% endif %}
-        
-        <!-- الملخص -->
-        {% if post.excerpt %}
-        <div class="mb-8 p-6 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl border-l-4 border-blue-500 dark:border-blue-400 transition-colors duration-300">
-            <div class="flex items-start">
-                <i class="fas fa-quote-right text-blue-500 dark:text-blue-400 text-2xl ml-4 mt-1"></i>
-                <div>
-                <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-2 transition-colors duration-300">ملخص المقال</h3>
-                <p class="text-gray-700 dark:text-gray-300 leading-relaxed transition-colors duration-300">{{ post.excerpt }}</p>
-            </div>
-        </div>
-    </div>
-        {% endif %}
-        
-        {% if post.deadline %}
-        <div class="mb-8 p-4 rounded-xl border {% if post.deadline_passed %}bg-gray-50 border-gray-200 dark:bg-gray-800 dark:border-gray-700{% else %}bg-orange-50 border-orange-200 dark:bg-orange-900/20 dark:border-orange-800{% endif %} flex items-center gap-3">
-            <i class="fas fa-hourglass-half text-xl {% if post.deadline_passed %}text-gray-400{% else %}text-orange-500{% endif %}"></i>
-            <div>
-                <div class="font-bold text-gray-800 dark:text-white">آخر موعد للتقديم: {{ post.deadline|date:"j F Y" }}</div>
-                <div class="text-sm {% if post.deadline_passed %}text-gray-500{% else %}text-orange-700 dark:text-orange-300{% endif %}">
-                    {% if post.deadline_passed %}انتهى موعد التقديم{% elif post.days_to_deadline == 0 %}اليوم آخر يوم للتقديم{% else %}متبقٍ {{ post.days_to_deadline }} يوم{% endif %}
-                </div>
-            </div>
-        </div>
-        {% endif %}
+{% with ct=post.category.category_type %}
+{% with share_url="https://"|add:request.get_host|add:request.path|iriencode %}
 
-        {% if not is_preview %}{% ad_slot 'post_top' %}{% endif %}
+{# شريط تقدّم القراءة (يحدّثه post.ts عبر --w) #}
+<div class="kz-progress kz-read-progress" aria-hidden="true" data-noprint><span data-read-progress></span></div>
 
-        <!-- محتوى المقال -->
-        <div class="post-content prose prose-lg max-w-none mb-12 dark:prose-invert transition-colors duration-300">
-            {{ post.content|safe }}
-        </div>
+<article data-section="{{ ct }}">
+    {# ===== رأس المقال ===== #}
+    <header class="kz-pagehead pb-8 md:pb-10">
+        <div class="kz-container">
+            <div class="mx-auto max-w-[50rem] xl:max-w-[68rem]">
+                {% url ct as section_url %}
+                {% include "components/breadcrumb.html" with parent_label=post.category.get_category_type_display parent_url=section_url current=post.title %}
 
-        {% with post_tags=post.tags.all %}
-        {% if post_tags %}
-        <div class="mb-12 flex flex-wrap items-center gap-2">
-            <span class="text-sm text-gray-500 dark:text-gray-400 ml-1"><i class="fas fa-tags ml-1"></i> الوسوم:</span>
-            {% for tag in post_tags %}
-            <a href="{{ tag.get_absolute_url }}" rel="tag" class="text-sm px-3 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-blue-100 hover:text-blue-700 dark:hover:bg-blue-900/40 dark:hover:text-blue-300 transition">#{{ tag.name }}</a>
-            {% endfor %}
-        </div>
-        {% endif %}
-        {% endwith %}
-        
-        <!-- رابط المنشور -->
-        {% if post.link %}
-        <div class="mb-12 transition-colors duration-300">
-            <div class="link-delay-container bg-gradient-to-r from-purple-600 to-indigo-700 text-white p-8 rounded-2xl text-center shadow-xl">
-                <div class="max-w-2xl mx-auto">
-                    <h3 class="text-2xl font-bold mb-4">
-                        <i class="fas fa-external-link-alt mr-2"></i> رابط المنشور
-                    </h3>
-                    <p class="mb-6 text-purple-100">سيظهر الرابط بعد انتهاء العد التنازلي:</p>
-                    
-                    <div class="flex justify-center items-center mb-8">
-                        <div class="bg-white/20 backdrop-blur-sm rounded-full p-4">
-                            <div class="text-6xl font-bold" id="main-countdown">{{ post.link_delay }}</div>
-                        </div>
-                    </div>
-                    
-                    <button 
-                        class="bg-white text-purple-600 px-10 py-4 rounded-xl font-bold text-lg opacity-50 cursor-not-allowed shadow-lg transform transition hover:scale-105 disabled:hover:scale-100"
-                        id="main-link-button"
-                        disabled
-                    >
-                        <i class="fas fa-external-link-alt mr-2"></i> الانتقال للرابط
-                    </button>
-                    
-                    <p class="text-purple-200 text-sm mt-4">
-                        <i class="fas fa-info-circle mr-1"></i> انتظر {{ post.link_delay|default:0 }} ثانية للوصول إلى الرابط
-                    </p>
-                </div>
-                
-                <script>
-                    document.addEventListener('DOMContentLoaded', function() {
-                        const delay = {{ post.link_delay|default:0|add:0 }};
-                        const countdownEl = document.getElementById('main-countdown');
-                        const buttonEl = document.getElementById('main-link-button');
-                        const link = '{{ post.link|escapejs }}';
-                        
-                        let countdown = delay;
-                        const interval = setInterval(function() {
-                            countdown--;
-                            countdownEl.textContent = countdown;
-                            
-                            if (countdown <= 0) {
-                                clearInterval(interval);
-                                countdownEl.textContent = '0';
-                                countdownEl.classList.add('text-green-300');
-                                buttonEl.innerHTML = '<i class="fas fa-external-link-alt mr-2"></i> الانتقال للرابط الآن!';
-                                buttonEl.classList.remove('opacity-50', 'cursor-not-allowed');
-                                buttonEl.classList.add('hover:bg-gray-100', 'animate-pulse');
-                                buttonEl.disabled = false;
-                                
-                                buttonEl.addEventListener('click', function() {
-                                    window.open(link, '_blank', 'noopener,noreferrer');
-                                });
-                            }
-                        }, 1000);
-                    });
-                </script>
-            </div>
-        </div>
-        {% endif %}
-        
-        {% if not is_preview %}{% ad_slot 'post_bottom' %}{% endif %}
+                <p class="mt-5 flex flex-wrap items-center gap-2">
+                    <a href="{{ post.category.get_absolute_url }}" class="kz-badge kz-badge-section">{% category_icon post.category %}{{ post.category.name }}</a>
+                    {% if is_preview %}<span class="kz-badge kz-badge-warning">{% icon "eye" %}معاينة: {{ post.get_status_display }}</span>{% endif %}
+                </p>
 
-        <!-- المشاركة -->
-        <div class="mb-12 p-8 bg-gradient-to-r from-gray-50 to-white dark:from-gray-800 dark:to-gray-900 rounded-2xl shadow-lg transition-colors duration-300">
-            <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-6 text-center transition-colors duration-300">
-                <i class="fas fa-share-alt mr-2"></i> شارك هذا المنشور
-            </h3>
-            <div class="flex justify-center space-x-4 space-x-reverse">
-                <button onclick="shareOnFacebook()" class="w-14 h-14 bg-blue-600 rounded-full flex items-center justify-center text-white hover:bg-blue-700 transition transform hover:-translate-y-1 shadow-lg">
-                    <i class="fab fa-facebook-f text-xl"></i>
-                </button>
-                <button onclick="shareOnTwitter()" class="w-14 h-14 bg-blue-400 rounded-full flex items-center justify-center text-white hover:bg-blue-500 transition transform hover:-translate-y-1 shadow-lg">
-                    <i class="fab fa-twitter text-xl"></i>
-                </button>
-                <button onclick="shareOnWhatsApp()" class="w-14 h-14 bg-green-600 rounded-full flex items-center justify-center text-white hover:bg-green-700 transition transform hover:-translate-y-1 shadow-lg">
-                    <i class="fab fa-whatsapp text-xl"></i>
-                </button>
-                <button onclick="shareOnLinkedIn()" class="w-14 h-14 bg-blue-800 rounded-full flex items-center justify-center text-white hover:bg-blue-900 transition transform hover:-translate-y-1 shadow-lg">
-                    <i class="fab fa-linkedin-in text-xl"></i>
-                </button>
-                <button onclick="copyLink()" class="w-14 h-14 bg-gray-800 dark:bg-gray-700 rounded-full flex items-center justify-center text-white hover:bg-gray-900 dark:hover:bg-gray-600 transition transform hover:-translate-y-1 shadow-lg">
-                    <i class="fas fa-link text-xl"></i>
-                </button>
-            </div>
-        </div>
-        
-        <!-- التعليقات -->
-        <div class="mb-12 transition-colors duration-300" id="comments">
-            <div class="flex items-center justify-between mb-6">
-                <h3 class="text-2xl font-bold text-gray-800 dark:text-white transition-colors duration-300">
-                    <i class="fas fa-comments mr-2"></i> التعليقات ({{ comments.count }})
-                </h3>
-                
-                <button onclick="scrollToCommentForm()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors duration-300">
-                    <i class="fas fa-comment-plus mr-2"></i> أضف تعليقك
-                </button>
-            </div>
-            
-            <!-- نموذج إضافة تعليق -->
-            {% if comments_enabled is False %}
-            <p class="mb-8 p-4 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 text-center">التعليقات مغلقة على هذا المنشور.</p>
-            {% elif not is_preview %}
-            <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-lg mb-8 border border-gray-100 dark:border-gray-700 transition-colors duration-300" id="commentForm">
-                <h4 class="text-lg font-bold text-gray-800 dark:text-white mb-6 transition-colors duration-300">أضف تعليقك</h4>
-                <form method="post">
-                    {% csrf_token %}
-                    <input type="hidden" name="comment_form" value="1">
-                    <div aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap"><label>اترك هذا الحقل فارغاً<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-                    
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                        <div>
-                            <label class="block text-gray-700 dark:text-gray-300 mb-3 font-medium transition-colors duration-300">الاسم *</label>
-                            {{ comment_form.name }}
-                            {% if comment_form.name.errors %}
-                            <p class="text-red-500 text-sm mt-1">{{ comment_form.name.errors.0 }}</p>
-                            {% endif %}
-                        </div>
-                        <div>
-                            <label class="block text-gray-700 dark:text-gray-300 mb-3 font-medium transition-colors duration-300">البريد الإلكتروني *</label>
-                            {{ comment_form.email }}
-                            {% if comment_form.email.errors %}
-                            <p class="text-red-500 text-sm mt-1">{{ comment_form.email.errors.0 }}</p>
-                            {% endif %}
-                        </div>
-                    </div>
-                    
-                    <div class="mb-6">
-                        <label class="block text-gray-700 dark:text-gray-300 mb-3 font-medium transition-colors duration-300">التعليق *</label>
-                        {{ comment_form.content }}
-                        {% if comment_form.content.errors %}
-                        <p class="text-red-500 text-sm mt-1">{{ comment_form.content.errors.0 }}</p>
-                            {% endif %}
-                        </div>
-                        
-                        <div class="flex items-center justify-between">
-                            <p class="text-gray-500 dark:text-gray-400 text-sm transition-colors duration-300">
-                                <i class="fas fa-info-circle ml-1"></i> سيظهر تعليقك بعد المراجعة
-                            </p>
-                            <button type="submit" class="bg-gradient-to-r from-blue-500 to-blue-600 text-white px-8 py-3 rounded-lg hover:opacity-90 font-medium shadow-lg transform hover:-translate-y-0.5 transition">
-                                <i class="fas fa-paper-plane mr-2"></i> إرسال التعليق
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            {% endif %}
-                
-                <!-- قائمة التعليقات -->
-                {% if comments %}
-                <div class="space-y-6 transition-colors duration-300">
-                    {% for comment in comments %}
-                    <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 hover:shadow-md transition-colors duration-300" id="comment-{{ comment.id }}">
-                        <div class="flex items-start">
-                            <div class="w-14 h-14 bg-gradient-to-r from-green-400 to-green-600 rounded-full flex items-center justify-center text-white font-bold text-xl shadow ml-4 flex-shrink-0">
-                                {{ comment.name|first|upper }}
-                            </div>
-                            <div class="flex-grow">
-                                <div class="flex justify-between items-start mb-3">
-                                    <div>
-                                        <h5 class="font-bold text-gray-800 dark:text-white transition-colors duration-300">{{ comment.name }}</h5>
-                                    </div>
-                                    <div class="flex items-center">
-                                        <span class="text-gray-500 dark:text-gray-400 text-sm ml-4 transition-colors duration-300">{{ comment.created_at|timesince }}</span>
-                                        {% if comment.is_approved %}
-                                        <span class="text-green-500 text-sm mr-4">
-                                            <i class="fas fa-check-circle"></i>
-                                        </span>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                                <p class="text-gray-700 dark:text-gray-300 leading-relaxed bg-gray-50 dark:bg-gray-700 p-4 rounded-lg transition-colors duration-300">{{ comment.content|linebreaks }}</p>
-                            </div>
-                        </div>
-                    </div>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <div class="text-center py-12 bg-gradient-to-r from-gray-50 to-white dark:from-gray-800 dark:to-gray-900 rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-700 transition-colors duration-300">
-                    <i class="fas fa-comment-slash text-gray-300 dark:text-gray-600 text-5xl mb-4"></i>
-                    <h4 class="text-xl font-bold text-gray-600 dark:text-gray-400 mb-2 transition-colors duration-300">لا توجد تعليقات بعد</h4>
-                    <p class="text-gray-500 dark:text-gray-500 mb-6 transition-colors duration-300">كن أول من يعلق على هذا المنشور!</p>
-                    <button onclick="scrollToCommentForm()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-300">
-                        <i class="fas fa-comment-plus mr-2"></i> أضف تعليقك الآن
-                    </button>
-                </div>
-                {% endif %}
-            </div>
-            
-            <!-- منشورات مشابهة -->
-            {% if similar_posts %}
-            <div class="mb-12 transition-colors duration-300">
-                <h3 class="text-2xl font-bold text-gray-800 dark:text-white mb-8 transition-colors duration-300">
-                    <i class="fas fa-th-large mr-2"></i> منشورات مشابهة
-                </h3>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    {% for similar in similar_posts %}
-                    <a href="{% url 'post_detail' similar.slug %}" 
-                       class="group bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 overflow-hidden">
-                        {% if similar.card_image %}
-                        <img src="{{ similar.card_image.url }}" alt="{{ similar.title }}" loading="lazy" decoding="async"
-                             class="w-full h-48 object-cover group-hover:scale-105 transition duration-300">
+                <h1 class="vt-title mt-4 text-3xl sm:text-4xl md:text-5xl font-extrabold leading-[1.35] text-balance" style="--vt-name:title-{{ post.pk }}" dir="auto">{{ post.title }}</h1>
+
+                <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        {% if post.author.profile.profile_image %}
+                        <img src="{{ post.author.profile.profile_image.url }}" alt="" width="44" height="44" class="size-11 rounded-full object-cover border border-line" loading="lazy" decoding="async">
                         {% else %}
-                        <div class="w-full h-48 bg-gradient-to-r from-blue-400 to-blue-600 flex items-center justify-center">
-                            <i class="fas fa-file-alt text-white text-4xl"></i>
-                        </div>
+                        <span class="grid place-items-center size-11 shrink-0 rounded-full font-extrabold text-lg" style="background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c-ink)" aria-hidden="true">{{ post.author_initial }}</span>
                         {% endif %}
-                        
-                        <div class="p-5">
-                            <h5 class="font-bold text-gray-800 dark:text-white mb-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition line-clamp-2 transition-colors duration-300">
-                                {{ similar.title }}
-                            </h5>
-                            <p class="text-gray-600 dark:text-gray-400 text-sm mb-4 line-clamp-2 transition-colors duration-300">{{ similar.excerpt|default:similar.content|truncatechars:80 }}</p>
-                            
-                            <div class="flex items-center justify-between text-gray-500 dark:text-gray-500 text-sm pt-4 border-t border-gray-100 dark:border-gray-700 transition-colors duration-300">
-                                <div class="flex items-center">
-                                    <i class="fas fa-calendar ml-1"></i>
-                                    <span>{{ similar.publish_date|date:"Y/m/d" }}</span>
-                                </div>
-                                <div class="flex items-center">
-                                    <i class="fas fa-eye ml-1"></i>
-                                    <span>{{ similar.views }}</span>
-                                </div>
-                            </div>
+                        <div class="min-w-0 leading-snug">
+                            <p class="font-bold truncate" dir="auto">{{ post.author_name }}</p>
+                            <p class="text-sm text-muted inline-flex items-center gap-1">{% icon "calendar" %}<time datetime="{{ post.publish_date|default:post.created_at|date:'c' }}">{{ post.publish_date|default:post.created_at|date:"j F Y" }}</time></p>
                         </div>
-                    </a>
-                    {% endfor %}
+                    </div>
+                    <ul class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted">
+                        <li class="inline-flex items-center gap-1.5">{% icon "clock" %}<span class="kz-num">{{ post.content|reading_minutes }}</span> دقيقة قراءة</li>
+                        <li class="inline-flex items-center gap-1.5">{% icon "eye" %}<span class="kz-num">{{ post.views }}</span> مشاهدة</li>
+                        <li class="inline-flex items-center gap-1.5">{% icon "message" %}<a href="#comments" class="hover:text-brand"><span class="kz-num">{{ comments|length }}</span> تعليق</a></li>
+                    </ul>
                 </div>
             </div>
-            {% endif %}
         </div>
-    </article>
-    
-    <style>
-        /* تخصيص الخطوط والمحتوى */
-        .post-content {
-            color: #374151;
-            line-height: 1.8;
-            font-size: 1.125rem;
-        }
-    
-        .dark .post-content {
-            color: #d1d5db;
-        }
-    
-        .post-content h2 {
-            color: #1f2937;
-            font-weight: 700;
-            font-size: 1.5rem;
-            margin-top: 2rem;
-            margin-bottom: 1rem;
-            border-right: 4px solid #3b82f6;
-            padding-right: 1rem;
-        }
-    
-        .dark .post-content h2 {
-            color: #e5e7eb;
-            border-right: 4px solid #60a5fa;
-        }
-    
-        .post-content h3 {
-            color: #374151;
-            font-weight: 600;
-            font-size: 1.25rem;
-            margin-top: 1.5rem;
-            margin-bottom: 0.75rem;
-        }
-    
-        .dark .post-content h3 {
-            color: #d1d5db;
-        }
-    
-        .post-content p {
-            margin-bottom: 1.5rem;
-        }
-    
-        .post-content ul, .post-content ol {
-            margin-right: 1.5rem;
-            margin-bottom: 1.5rem;
-        }
-    
-        .post-content li {
-            margin-bottom: 0.5rem;
-        }
-    
-        .post-content blockquote {
-            border-right: 4px solid #e5e7eb;
-            padding-right: 1rem;
-            font-style: italic;
-            color: #6b7280;
-        }
-    
-        .dark .post-content blockquote {
-            border-right: 4px solid #4b5563;
-            color: #9ca3af;
-        }
-    
-        .post-content a {
-            color: #3b82f6;
-            text-decoration: underline;
-        }
-    
-        .post-content a:hover {
-            color: #1d4ed8;
-        }
-    
-        .dark .post-content a {
-            color: #60a5fa;
-        }
-    
-        .dark .post-content a:hover {
-            color: #3b82f6;
-        }
-    
-        /* حل مشكلة &nbsp; */
-        .post-content {
-            white-space: normal;
-            word-wrap: break-word;
-        }
-    
-        .post-content * {
-            max-width: 100%;
-        }
-    
-        /* تأثيرات متحركة */
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-    
-        article > div > * {
-            animation: fadeIn 0.5s ease-out forwards;
-        }
-    
-        article > div > *:nth-child(2) { animation-delay: 0.1s; }
-        article > div > *:nth-child(3) { animation-delay: 0.2s; }
-        article > div > *:nth-child(4) { animation-delay: 0.3s; }
-    
-        /* قص النص */
-        .line-clamp-2 {
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-    
-        .line-clamp-3 {
-            display: -webkit-box;
-            -webkit-line-clamp: 3;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-    
-        /* تنسيق حقول النموذج */
-        input, textarea {
-            background-color: white;
-            color: #374151;
-            border: 1px solid #d1d5db;
-        }
-    
-        .dark input, .dark textarea {
-            background-color: #374151;
-            color: #d1d5db;
-            border: 1px solid #4b5563;
-        }
-    
-        .dark input:focus, .dark textarea:focus {
-            border-color: #60a5fa;
-            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.1);
-        }
-    </style>
-    
-    <script>
-        // وظائف المشاركة
-        function shareOnFacebook() {
-            const url = encodeURIComponent(window.location.href);
-            window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, '_blank', 'width=600,height=400');
-        }
-    
-        function shareOnTwitter() {
-            const url = encodeURIComponent(window.location.href);
-            const text = encodeURIComponent('{{ post.title }}');
-            window.open(`https://twitter.com/intent/tweet?url=${url}&text=${text}`, '_blank', 'width=600,height=400');
-        }
-    
-        function shareOnWhatsApp() {
-            const url = encodeURIComponent(window.location.href);
-            const text = encodeURIComponent('{{ post.title }}');
-            window.open(`https://wa.me/?text=${text}%20${url}`, '_blank');
-        }
-    
-        function shareOnLinkedIn() {
-            const url = encodeURIComponent(window.location.href);
-            window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${url}`, '_blank', 'width=600,height=400');
-        }
-    
-        function copyLink() {
-            const url = window.location.href;
-            navigator.clipboard.writeText(url).then(() => {
-                alert('تم نسخ الرابط إلى الحافظة!');
-            });
-        }
-    
-        // وظائف التعليقات
-        function scrollToCommentForm() {
-            document.getElementById('commentForm').scrollIntoView({ 
-                behavior: 'smooth',
-                block: 'center'
-            });
-            document.querySelector('[name="name"]').focus();
-        }
-    
-        // إضافة فئة Tailwind لحقول النموذج
-        document.addEventListener('DOMContentLoaded', function() {
-            const inputs = document.querySelectorAll('input, textarea');
-            inputs.forEach(input => {
-                input.classList.add('w-full', 'px-4', 'py-3', 'border', 'border-gray-300', 'dark:border-gray-600', 
-                                'rounded-lg', 'focus:outline-none', 'focus:ring-2', 'focus:ring-blue-500', 
-                                'focus:border-blue-500', 'dark:bg-gray-700', 'dark:text-white',
-                                'transition', 'duration-200');
-            });
-        });
-    </script>
-    {% endblock %}
+    </header>
+
+    {# ===== الجسم: عمود المقال + جدول المحتويات الجانبي ===== #}
+    <div class="kz-container pb-14 md:pb-20">
+        <div class="mx-auto max-w-[50rem] xl:max-w-[68rem] xl:grid xl:grid-cols-[minmax(0,50rem)_16rem] xl:gap-8 xl:items-start">
+            <aside class="xl:col-start-2 xl:row-start-1 xl:sticky xl:top-[calc(var(--kz-header-h)+1.5rem)]" aria-label="أدوات المقال">
+                {% include "components/toc.html" with title="محتويات المقال" %}
+            </aside>
+
+            <div class="min-w-0 space-y-8 xl:col-start-1 xl:row-start-1">
+                {% if is_preview %}
+                <div class="kz-alert kz-alert-warning" role="status">{% icon "eye" %}<p>هذه معاينة ({{ post.get_status_display }}): لا تظهر للزوار ولا تُفهرس في محركات البحث، والتعليقات والإعلانات معطّلة هنا.</p></div>
+                {% endif %}
+
+                {% with img=post.get_main_image %}{% if img %}
+                <figure class="vt-media overflow-hidden rounded-2xl border border-line bg-raised shadow-lift" style="--vt-name:post-{{ post.pk }}">
+                    <img src="{{ img.url }}" alt="" width="1200" height="675" fetchpriority="high" decoding="async" class="w-full aspect-[16/9] object-cover">
+                </figure>
+                {% endif %}{% endwith %}
+
+                {% if post.excerpt %}
+                <aside class="kz-card kz-card-pad flex gap-4 border-s-4 border-s-[color:var(--c)]" aria-label="ملخص المنشور">
+                    <span class="mt-1 text-[color:var(--c-ink)]">{% icon "quote" %}</span>
+                    <div class="min-w-0">
+                        <p class="text-sm font-extrabold text-[color:var(--c-ink)] mb-1">ملخص</p>
+                        <p class="text-ink-2 text-lg leading-8" dir="auto">{{ post.excerpt }}</p>
+                    </div>
+                </aside>
+                {% endif %}
+
+                {% if post.deadline %}
+                <div class="kz-alert {% if post.deadline_passed %}bg-raised text-ink-2 border-line{% elif post.days_to_deadline <= 3 %}kz-alert-danger{% else %}kz-alert-warning{% endif %}" role="status">
+                    {% icon "hourglass" %}
+                    <div>
+                        <p>آخر موعد للتقديم: <time datetime="{{ post.deadline|date:'Y-m-d' }}">{{ post.deadline|date:"j F Y" }}</time></p>
+                        <p class="text-sm font-semibold opacity-90">{% if post.deadline_passed %}انتهى موعد التقديم{% elif post.days_to_deadline == 0 %}اليوم آخر يوم للتقديم{% elif post.days_to_deadline == 1 %}متبقٍ يوم واحد{% elif post.days_to_deadline == 2 %}متبقٍ يومان{% elif post.days_to_deadline <= 10 %}متبقٍ {{ post.days_to_deadline }} أيام{% else %}متبقٍ {{ post.days_to_deadline }} يوم{% endif %}</p>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if not is_preview %}{% ad_slot 'post_top' %}{% endif %}
+
+                {# المحتوى منظَّف مسبقاً في الـ view (sanitize_html)؛ bidi_html يضيف dir="auto" فقط #}
+                <div class="kz-card p-5 sm:p-8 md:p-10">
+                    <div class="kz-prose max-w-none" data-article>{{ post.content|bidi_html }}</div>
+                </div>
+
+                {% with post_tags=post.tags.all %}{% if post_tags %}
+                <nav class="flex flex-wrap items-center gap-2" aria-label="الوسوم">
+                    <span class="inline-flex items-center gap-1.5 text-sm font-bold text-muted">{% icon "tags" %}الوسوم</span>
+                    {% for tag in post_tags %}<a href="{{ tag.get_absolute_url }}" rel="tag" class="kz-chip"><span dir="auto">#{{ tag.name }}</span></a>{% endfor %}
+                </nav>
+                {% endif %}{% endwith %}
+
+                {% if post.link %}
+                <section aria-labelledby="link-title">
+                    <h2 id="link-title" class="text-xl font-extrabold mb-3 flex items-center gap-2">{% icon "link" %}رابط المنشور</h2>
+                    {% include "components/countdown.html" with seconds=post.link_delay|default_if_none:0 url=post.link label="الانتقال إلى الرابط" hint="يُفعَّل الزر بعد انتهاء العدّ التنازلي" section=ct %}
+                </section>
+                {% endif %}
+
+                {% if not is_preview %}{% ad_slot 'post_bottom' %}{% endif %}
+
+                <section class="kz-card kz-card-pad flex flex-wrap items-center justify-between gap-4" aria-labelledby="share-title">
+                    <h2 id="share-title" class="text-lg font-extrabold flex items-center gap-2">{% icon "share" %}أعجبك ما قرأت؟</h2>
+                    {% include "components/share.html" with url=share_url title=post.title %}
+                </section>
+
+                {# ===== التعليقات (بلا بريد المعلّق إطلاقاً) ===== #}
+                <section id="comments" class="scroll-mt-24" aria-labelledby="comments-title">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                        <h2 id="comments-title" class="text-2xl font-extrabold flex items-center gap-2">{% icon "message" %}التعليقات <span class="kz-badge kz-num">{{ comments|length }}</span></h2>
+                        {% if comments_enabled is not False and not is_preview %}
+                        <a href="#comment-form" class="kz-btn kz-btn-secondary kz-btn-sm">{% icon "message-plus" %}أضف تعليقاً</a>
+                        {% endif %}
+                    </div>
+
+                    {% if comments_enabled is False %}
+                    <div class="kz-alert kz-alert-info mb-6" role="status">{% icon "lock" %}<p>التعليقات مغلقة على هذا المنشور.</p></div>
+                    {% elif not is_preview %}
+                    <div id="comment-form" class="kz-card kz-card-pad mb-6 scroll-mt-24">
+                        <h3 class="text-lg font-extrabold mb-4">أضف تعليقك</h3>
+                        <form method="post" action="{{ request.path }}" novalidate data-once>
+                            {% csrf_token %}
+                            <input type="hidden" name="comment_form" value="1">
+                            <div class="kz-hp" aria-hidden="true"><label for="id_website">اترك هذا الحقل فارغاً</label><input type="text" id="id_website" name="website" tabindex="-1" autocomplete="off"></div>
+
+                            {% if comment_form.non_field_errors %}
+                            <div class="kz-alert kz-alert-error mb-4" role="alert">{% icon "alert" %}<div>{% for err in comment_form.non_field_errors %}<p>{{ err }}</p>{% endfor %}</div></div>
+                            {% endif %}
+
+                            <div class="grid gap-4 md:grid-cols-2">
+                                {% include "components/form_field.html" with field=comment_form.name icon="user" %}
+                                {% include "components/form_field.html" with field=comment_form.email icon="mail" hint="لن يظهر بريدك للزوار." %}
+                            </div>
+                            <div class="kz-field mt-4">
+                                <label for="{{ comment_form.content.id_for_label }}" class="kz-label">{{ comment_form.content.label }}<span class="text-danger" aria-hidden="true"> *</span></label>
+                                {{ comment_form.content }}
+                                <div class="flex items-start justify-between gap-3">
+                                    <p class="kz-help">يظهر تعليقك بعد مراجعته.</p>
+                                    <span class="kz-help kz-num shrink-0" dir="ltr" data-counter-for="{{ comment_form.content.id_for_label }}" aria-hidden="true"></span>
+                                </div>
+                                {% for err in comment_form.content.errors %}<p class="kz-error" role="alert">{{ err }}</p>{% endfor %}
+                            </div>
+                            <div class="mt-5 flex justify-end">
+                                <button type="submit" class="kz-btn kz-btn-primary">{% icon "send" "kz-icon-dir" %}إرسال التعليق</button>
+                            </div>
+                        </form>
+                    </div>
+                    {% endif %}
+
+                    {% if comments %}
+                    <ol class="space-y-4">
+                        {% for comment in comments %}
+                        <li id="comment-{{ comment.id }}" class="kz-card kz-card-pad flex gap-3 sm:gap-4 scroll-mt-24">
+                            <span class="grid place-items-center size-11 shrink-0 rounded-full font-extrabold text-lg" style="background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c-ink)" aria-hidden="true">{{ comment.name|slice:":1"|upper }}</span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                                    <h3 class="font-bold [overflow-wrap:anywhere]" dir="auto">{{ comment.name }}</h3>
+                                    <time class="text-xs text-muted" datetime="{{ comment.created_at|date:'c' }}">منذ {{ comment.created_at|timesince }}</time>
+                                </div>
+                                <div class="mt-2 text-ink-2 leading-8 [overflow-wrap:anywhere] [&_p+p]:mt-2" dir="auto">{{ comment.content|linebreaks }}</div>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ol>
+                    {% else %}
+                    <div class="kz-card kz-empty py-10" role="status">
+                        {% icon "message" %}
+                        <p class="text-ink font-bold">لا توجد تعليقات بعد</p>
+                        <p>{% if comments_enabled is False or is_preview %}لم يُضَف أي تعليق.{% else %}كن أول من يعلّق على هذا المنشور.{% endif %}</p>
+                    </div>
+                    {% endif %}
+                </section>
+            </div>
+        </div>
+    </div>
+</article>
+
+{# ===== منشورات مشابهة ===== #}
+{% if similar_posts %}
+<section class="kz-container pb-16 md:pb-24" aria-labelledby="similar-title">
+    <h2 id="similar-title" class="text-2xl md:text-3xl font-extrabold mb-6 flex items-center gap-3" data-section="{{ ct }}"><span class="text-[color:var(--c-ink)]">{% type_icon ct %}</span>منشورات مشابهة</h2>
+    <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4" data-reveal-group>
+        {% for sp in similar_posts %}{% include "components/post_card.html" with post=sp index=forloop.counter0 show_category=False %}{% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% endwith %}
+{% endwith %}
+{% endblock %}

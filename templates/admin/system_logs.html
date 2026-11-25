@@ -1,45 +1,37 @@
-{% extends "base.html" %}
+{% extends "layouts/app.html" %}{% load ui %}
 {% block title %}{{ title }} - كنوز{% endblock %}
-{% block content %}
-<div class="max-w-7xl mx-auto px-4 py-8">
-    <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-6">{{ title }}</h1>
+{% block app_title %}{{ title }}{% endblock %}
+{% block app_lead %}آخر 100 سجل من أحداث النظام{% endblock %}
+{% block app_body %}
+<div class="kz-dash space-y-6">
+    <section aria-label="ملخص السجلات" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {% include "components/stat_card.html" with label="كل السجلات" value=log_count icon="logs" %}
+        {% include "components/stat_card.html" with label="أخطاء" value=error_count icon="x-circle" %}
+        {% include "components/stat_card.html" with label="تحذيرات" value=warning_count icon="alert" %}
+        {% include "components/stat_card.html" with label="معلومات" value=info_count icon="info" %}
+    </section>
 
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        {% include "includes/stat_card.html" with label="كل السجلات" value=log_count %}
-        {% include "includes/stat_card.html" with label="أخطاء" value=error_count %}
-        {% include "includes/stat_card.html" with label="تحذيرات" value=warning_count %}
-        {% include "includes/stat_card.html" with label="معلومات" value=info_count %}
-    </div>
-
-    <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">آخر 100 سجل</p>
-    <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl overflow-x-auto">
-        <table class="min-w-full text-sm">
-            <thead class="bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
-                <tr>
-                    <th scope="col" class="px-4 py-3 text-right">النوع</th>
-                    <th scope="col" class="px-4 py-3 text-right">الرسالة</th>
-                    <th scope="col" class="px-4 py-3 text-right">المستخدم</th>
-                    <th scope="col" class="px-4 py-3 text-right">IP</th>
-                    <th scope="col" class="px-4 py-3 text-right">الوقت</th>
-                </tr>
+    <div class="kz-table-wrap">
+        <table class="kz-table kz-table-stack">
+            <thead>
+                <tr><th scope="col">النوع</th><th scope="col">الرسالة</th><th scope="col">المستخدم</th><th scope="col">IP</th><th scope="col">الوقت</th></tr>
             </thead>
-            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody>
                 {% for log in logs %}
                 <tr>
-                    <td class="px-4 py-2">
-                        <span class="px-2 py-1 text-xs rounded
-                            {% if log.log_type == 'error' %}bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300
-                            {% elif log.log_type == 'warning' %}bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300
-                            {% elif log.log_type == 'security' %}bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300
-                            {% else %}bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300{% endif %}">{{ log.get_log_type_display }}</span>
+                    <td data-label="النوع">
+                        {% if log.log_type == 'error' %}<span class="kz-badge kz-badge-danger">{% icon "x-circle" %}{{ log.get_log_type_display }}</span>
+                        {% elif log.log_type == 'warning' %}<span class="kz-badge kz-badge-warning">{% icon "alert" %}{{ log.get_log_type_display }}</span>
+                        {% elif log.log_type == 'security' %}<span class="kz-badge kz-badge-danger">{% icon "shield" %}{{ log.get_log_type_display }}</span>
+                        {% else %}<span class="kz-badge kz-badge-info">{% icon "info" %}{{ log.get_log_type_display }}</span>{% endif %}
                     </td>
-                    <td class="px-4 py-2 text-gray-700 dark:text-gray-300 break-words max-w-xl">{{ log.message }}</td>
-                    <td class="px-4 py-2 text-gray-600 dark:text-gray-400">{{ log.user.username|default:"—" }}</td>
-                    <td class="px-4 py-2 text-gray-600 dark:text-gray-400">{{ log.ip_address|default:"—" }}</td>
-                    <td class="px-4 py-2 text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ log.created_at|date:"Y-m-d H:i" }}</td>
+                    <td data-label="الرسالة" class="kz-cell-wrap max-w-xl"><span dir="auto">{{ log.message }}</span></td>
+                    <td data-label="المستخدم"><span dir="auto">{{ log.user.username|default:"—" }}</span></td>
+                    <td data-label="IP"><span dir="ltr">{{ log.ip_address|default:"—" }}</span></td>
+                    <td data-label="الوقت" class="kz-num"><span dir="ltr">{{ log.created_at|date:"Y-m-d H:i" }}</span></td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="5" class="px-4 py-10 text-center text-gray-500 dark:text-gray-400">لا توجد سجلات</td></tr>
+                <tr><td colspan="5">لا توجد سجلات</td></tr>
                 {% endfor %}
             </tbody>
         </table>

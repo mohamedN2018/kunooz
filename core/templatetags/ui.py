@@ -193,3 +193,11 @@ def get_item(mapping, key):
         return mapping.get(key)
     except AttributeError:
         return None
+
+
+@register.filter
+def highlight(text, query):
+    """{{ post.title|highlight:q }} → النص مهرَّباً مع <mark> حول كلمات البحث (مطابقة عربية متسامحة).
+    يعامل المدخل كنص عادي دائماً (يهرّبه) فلا يُفلت منه HTML."""
+    from core.search import highlight_html
+    return highlight_html(text, query)

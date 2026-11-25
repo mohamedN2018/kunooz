@@ -10,7 +10,7 @@ from django.views.generic import TemplateView
 from django.contrib.sitemaps.views import sitemap
 from django.urls import re_path
 from django.views.static import serve
-from core.sitemaps import PostSitemap, StaticViewSitemap, TagSitemap
+from core.sitemaps import CategorySitemap, PostSitemap, StaticViewSitemap, TagSitemap
 from core.views import robots_txt, health
 from core.feeds import LatestPostsFeed
 from analytics import tracking as analytics_tracking
@@ -20,6 +20,7 @@ sitemaps = {
     "static": StaticViewSitemap,
     "posts": PostSitemap,
     "tags": TagSitemap,
+    "categories": CategorySitemap,
 }
 
 urlpatterns = [

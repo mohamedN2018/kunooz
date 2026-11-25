@@ -1,0 +1,2 @@
+{% load ui %}{% comment %}رقاقة تصفية قسم في صفحة البحث. المعاملات: key (courses|articles|grants|books)، label، count.{% endcomment %}
+<a href="{% qs category=key page='' %}" class="kz-chip" data-section="{{ key }}" {% if category_filter == key %}aria-current="true"{% endif %}>{% type_icon key %}{{ label }}<span class="kz-num text-muted">{{ count }}</span></a>

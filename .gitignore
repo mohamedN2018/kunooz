@@ -220,3 +220,4 @@ staticfiles/
 
 # واجهة Vite: تُبنى وقت بناء الصورة (npm run build)، لا تُرفع
 static/dist/
+frontend/.build.lock/

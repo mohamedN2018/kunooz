@@ -16,7 +16,7 @@ const factory: SceneFactory = ({ scene, camera, renderer, state }) => {
   for (let i = 0; i < n; i++) { c.copy(PALETTE.grants).lerp(new Color('#fff7e0'), Math.random() * 0.5); col.set([c.r, c.g, c.b], i * 3); seed[i] = Math.random(); }
   const geo = new BufferGeometry();
   geo.setAttribute('position', new BufferAttribute(pos, 3)); geo.setAttribute('color', new BufferAttribute(col, 3)); geo.setAttribute('aSeed', new BufferAttribute(seed, 1));
-  const mat = createParticleMaterial(1.5, 0.9, 0.04);
+  const mat = createParticleMaterial(3.2, 1, 0.04);
   const pts = new Points(geo, mat); pts.frustumCulled = false; globe.add(pts);
 
   // أقواس بين نقاط عشوائية على الكرة
@@ -37,7 +37,7 @@ const factory: SceneFactory = ({ scene, camera, renderer, state }) => {
   const sPos = new Float32Array(arcN * 3), sCol = new Float32Array(arcN * 3), sSeed = new Float32Array(arcN);
   for (let i = 0; i < arcN; i++) { sCol.set([1, 0.9, 0.6], i * 3); sSeed[i] = 1; }
   sGeo.setAttribute('position', new BufferAttribute(sPos, 3)); sGeo.setAttribute('color', new BufferAttribute(sCol, 3)); sGeo.setAttribute('aSeed', new BufferAttribute(sSeed, 1));
-  const sMat = createParticleMaterial(6, 1, 0);
+  const sMat = createParticleMaterial(14, 1, 0);
   const sparks = new Points(sGeo, sMat); sparks.frustumCulled = false; globe.add(sparks);
   const ts = Array.from({ length: arcN }, () => Math.random());
   const tmp = new Vector3();

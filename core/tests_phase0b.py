@@ -148,8 +148,10 @@ class CategoryBrowseTests(Base):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual([p.title for p in resp.context['results']], ['مقال'])
         self.assertEqual(resp.context['search_stats']['total'], 1)
-        # رابط القسم نفسه يعمل
-        self.assertEqual(self.client.get(self.cats['courses'].get_absolute_url()).context['search_stats']['total'], 1)
+        # رابط الفئة نفسه يعمل: صفحة الفئة /category/<slug>/ تعرض منشوراتها الظاهرة فقط
+        resp = self.client.get(self.cats['courses'].get_absolute_url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([p.title for p in resp.context['posts']], ['كورس'])
 
     def test_empty_search_without_category_still_empty(self):
         self.make_post('articles', 'مقال')

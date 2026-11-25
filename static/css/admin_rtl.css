@@ -1,5 +1,80 @@
-/* Jazzmin (AdminLTE 3) لا يدعم RTL: مع LANGUAGE_CODE='ar' تنتقل القائمة يميناً ويبقى هامش المحتوى يساراً فتتداخل */
-html[dir="rtl"] body { text-align: right; font-family: 'Cairo', 'Source Sans Pro', sans-serif; }
+/*
+ * لوحة Django (Jazzmin / AdminLTE 3 / Bootstrap 4): هوية كنوز + إصلاحات RTL.
+ * الألوان هنا نسخة من tokens الموقع (frontend/src/styles/app.css) لأن لوحة الإدارة لا تحمّل حزمة الواجهة.
+ * بلا ظلال ثلاثية الأبعاد أو حركة؛ تباين AA للنصوص.
+ */
+:root {
+    --kz-navy: #0b1220;
+    --kz-navy-2: #111a2e;
+    --kz-navy-3: #172139;
+    --kz-brand: #059669;
+    --kz-brand-solid: #047857;
+    --kz-brand-solid-hover: #065f46;
+    --kz-accent: #2563eb;
+    --kz-ink: #0f172a;
+    --kz-ink-2: #334155;
+    --kz-muted: #5b6b82;
+    --kz-line: #dbe3ee;
+    --kz-plane: #f5f7fb;
+    --kz-raised: #eef2f8;
+    --kz-focus: color-mix(in srgb, var(--kz-accent) 30%, transparent);
+}
+
+/* ---------- الأساس ---------- */
+html[dir="rtl"] body { text-align: right; font-family: 'Cairo', 'Segoe UI', Tahoma, 'Source Sans Pro', sans-serif; color: var(--kz-ink); }
+body, .content-wrapper { background: var(--kz-plane); }
+a { color: var(--kz-accent); }
+a:hover { color: var(--kz-brand-solid); }
+:focus-visible { outline: 2px solid var(--kz-accent); outline-offset: 2px; }
+
+/* ---------- الشريط العلوي + الجانبي ---------- */
+.main-header.navbar { background: var(--kz-navy) !important; border-bottom: 1px solid var(--kz-navy-3); }
+.main-header .nav-link, .main-header .navbar-nav .nav-link { color: #d5ddec !important; }
+.main-header .nav-link:hover { color: #fff !important; }
+.main-sidebar { background: var(--kz-navy) !important; }
+.brand-link { background: var(--kz-navy-2); border-bottom: 1px solid var(--kz-navy-3) !important; color: #fff !important; font-weight: 800; }
+.sidebar-dark-primary .nav-sidebar > .nav-item > .nav-link { color: #c3cde0; border-radius: .6rem; }
+.sidebar-dark-primary .nav-sidebar > .nav-item > .nav-link:hover { background: var(--kz-navy-3); color: #fff; }
+.sidebar-dark-primary .nav-sidebar > .nav-item > .nav-link.active,
+.sidebar-dark-primary .nav-sidebar > .nav-item.menu-open > .nav-link { background: var(--kz-brand-solid); color: #fff; box-shadow: none; }
+.sidebar-dark-primary .nav-treeview > .nav-item > .nav-link { color: #aab6cc; }
+.sidebar-dark-primary .nav-treeview > .nav-item > .nav-link.active { background: var(--kz-navy-3); color: #6ee7b7; }
+.user-panel .info a, .sidebar .user-panel a { color: #fff; }
+
+/* ---------- المحتوى ---------- */
+.content-header h1, .content-header .h1 { font-weight: 800; color: var(--kz-ink); }
+.breadcrumb { background: transparent; }
+.card { border: 1px solid var(--kz-line); border-radius: 1rem; box-shadow: 0 1px 2px rgb(15 23 42 / .06), 0 8px 24px -12px rgb(15 23 42 / .12); }
+.card-header { border-bottom: 1px solid var(--kz-line); background: transparent; font-weight: 700; }
+.card-primary.card-outline { border-top: 3px solid var(--kz-brand); }
+.small-box, .info-box { border-radius: 1rem; }
+
+/* ---------- الأزرار والنماذج ---------- */
+.btn { border-radius: .65rem; font-weight: 700; }
+.btn-primary, .btn-success { background: var(--kz-brand-solid); border-color: var(--kz-brand-solid); color: #fff; }
+.btn-primary:hover, .btn-success:hover, .btn-primary:focus, .btn-success:focus { background: var(--kz-brand-solid-hover); border-color: var(--kz-brand-solid-hover); color: #fff; }
+.btn-primary:not(:disabled):not(.disabled):active, .btn-primary:not(:disabled):not(.disabled).active { background: var(--kz-brand-solid-hover); border-color: var(--kz-brand-solid-hover); }
+.btn-info { background: var(--kz-accent); border-color: var(--kz-accent); color: #fff; }
+.btn-danger { background: #b91c1c; border-color: #b91c1c; }
+.btn-outline-primary { color: var(--kz-brand-solid); border-color: var(--kz-brand-solid); }
+.btn-outline-primary:hover { background: var(--kz-brand-solid); color: #fff; }
+.form-control, .custom-select, .select2-container--default .select2-selection--single, .select2-container--default .select2-selection--multiple { border-radius: .65rem; border-color: var(--kz-line); }
+.form-control:focus, .custom-select:focus { border-color: var(--kz-accent); box-shadow: 0 0 0 3px var(--kz-focus); }
+.page-item.active .page-link { background: var(--kz-brand-solid); border-color: var(--kz-brand-solid); color: #fff; }
+.page-link { color: var(--kz-brand-solid); }
+.badge-primary, .bg-primary { background: var(--kz-brand-solid) !important; }
+.alert-success { background: #dcfce7; border-color: #bbf7d0; color: #14532d; }
+.alert-danger, .alert-error { background: #fee2e2; border-color: #fecaca; color: #7f1d1d; }
+.alert-warning { background: #fef3c7; border-color: #fde68a; color: #78350f; }
+
+/* ---------- الجداول (قوائم النماذج) ---------- */
+table.table thead th { background: var(--kz-raised); color: var(--kz-muted); font-size: .82rem; font-weight: 700; border-bottom: 1px solid var(--kz-line); border-top: 0; }
+table.table td, table.table th { vertical-align: middle; }
+table.table tbody tr:hover { background: color-mix(in srgb, var(--kz-raised) 70%, transparent); }
+#changelist .actions, .changelist-form-container .actions { padding: .5rem 0; }
+.main-footer { background: transparent; border-top: 1px solid var(--kz-line); color: var(--kz-muted); }
+
+/* ---------- Jazzmin (AdminLTE 3) لا يدعم RTL: القائمة تنتقل يميناً ويبقى هامش المحتوى يساراً فتتداخل ---------- */
 html[dir="rtl"] .main-sidebar { left: auto; right: 0; }
 
 @media (min-width: 992px) {
@@ -29,4 +104,7 @@ html[dir="rtl"] .ml-auto { margin-left: 0 !important; margin-right: auto !import
 html[dir="rtl"] .float-right { float: left !important; }
 html[dir="rtl"] .float-left { float: right !important; }
 html[dir="rtl"] .text-right { text-align: left !important; }
-html[dir="rtl"] #changelist-search .input-group > .form-control { border-radius: 0 .25rem .25rem 0; }
+html[dir="rtl"] #changelist-search .input-group > .form-control { border-radius: 0 .65rem .65rem 0; }
+
+/* الأرقام والروابط والبريد تبقى LTR داخل النص العربي */
+html[dir="rtl"] input[type="email"], html[dir="rtl"] input[type="url"], html[dir="rtl"] input[type="number"], html[dir="rtl"] code { direction: ltr; text-align: left; }

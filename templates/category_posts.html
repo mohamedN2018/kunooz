@@ -1,0 +1,38 @@
+{% extends "sections/_section_base.html" %}{% load ui sections %}
+{% block page_title %}{{ category.name }} — {{ section_label }}{% endblock %}
+{% block meta_description %}{% if category.description %}{{ category.description|truncatechars:160 }}{% else %}منشورات فئة {{ category.name }} ضمن {{ section_label }} على {{ url_media.site_name|default:"كنوز" }}.{% endif %}{% endblock %}
+{% block scene %}{{ section }}{% endblock %}
+{% block pagehead %}
+<header class="kz-pagehead" data-section="{{ section }}">
+    <div class="kz-container">
+        {% url section as section_url %}{% include "components/breadcrumb.html" with parent_label=section_label parent_url=section_url current=category.name %}
+        <p class="kz-eyebrow mt-5 mb-3" data-reveal="fade">{% icon section %}{{ section_label }}</p>
+        <h1 class="text-3xl md:text-5xl font-extrabold leading-tight" data-reveal dir="auto">{{ category.name }}</h1>
+        {% if category.description %}<p class="mt-3 text-lg text-ink-2 max-w-2xl" data-reveal style="--i:1" dir="auto">{{ category.description }}</p>{% endif %}
+    </div>
+</header>
+{% endblock %}
+{% block search_placeholder %}ابحث في {{ section_label }}...{% endblock %}
+{% block results_title %}{{ category.name }}{% endblock %}
+{% block results_unit %}منشور{% endblock %}
+{% block add_label %}منشور جديد{% endblock %}
+
+{% block filter_fields %}
+<div class="kz-filterbar__field">
+    <label for="f-sort" class="kz-label">ترتيب النتائج</label>
+    <select id="f-sort" name="sort" class="kz-select" data-autosubmit>
+        {% opt "newest" current_sort "الأحدث" %}{% opt "popular" current_sort "الأكثر مشاهدة" %}{% opt "commented" current_sort "الأكثر تعليقاً" %}
+    </select>
+</div>
+{% endblock %}
+
+{% block chips %}
+{% if siblings|length > 1 %}
+<nav class="kz-filterbar__chips" aria-label="فئات {{ section_label }}">
+    {% url section as section_url %}{% include "sections/_chip.html" with href=section_url label="كل "|add:section_label current="" value="all" %}
+    {% for c in siblings %}{% if c.post_count or c.pk == category.pk %}{% include "sections/_chip.html" with href=c.get_absolute_url label=c.name count=c.post_count current=category.pk value=c.pk %}{% endif %}{% endfor %}
+</nav>
+{% endif %}
+{% endblock %}
+
+{% block empty %}{% url section as section_url %}{% include "components/empty_state.html" with title="لا توجد منشورات في هذه الفئة بعد" text="سيظهر هنا كل ما يُنشر في هذه الفئة." icon="folder" cta_url=section_url cta_label="تصفّح القسم" %}{% endblock %}

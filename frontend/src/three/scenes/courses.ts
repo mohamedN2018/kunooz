@@ -50,7 +50,7 @@ const factory: SceneFactory = ({ scene, camera, renderer, state }) => {
   nGeo.setAttribute('position', new BufferAttribute(nPos, 3));
   nGeo.setAttribute('color', new BufferAttribute(nCol, 3));
   nGeo.setAttribute('aSeed', new BufferAttribute(nSeed, 1));
-  const nMat = createParticleMaterial(5.5, 1, 0);
+  const nMat = createParticleMaterial(13, 1, 0);
   const nPts = new Points(nGeo, nMat); nPts.frustumCulled = false; root.add(nPts);
 
   const n2 = count(state.quality, 900);
@@ -58,7 +58,7 @@ const factory: SceneFactory = ({ scene, camera, renderer, state }) => {
   for (let i = 0; i < n2; i++) { dPos.set([rand(-17, 15), rand(-9, 9), rand(-10, 4)], i * 3); c.copy(PALETTE.blue).lerp(PALETTE.green, Math.random() * 0.4); dCol.set([c.r, c.g, c.b], i * 3); dSeed[i] = Math.random(); }
   const dGeo = new BufferGeometry();
   dGeo.setAttribute('position', new BufferAttribute(dPos, 3)); dGeo.setAttribute('color', new BufferAttribute(dCol, 3)); dGeo.setAttribute('aSeed', new BufferAttribute(dSeed, 1));
-  const dMat = createParticleMaterial(1.3, 0.7, 0.3);
+  const dMat = createParticleMaterial(2.2, 0.8, 0.3);
   const dust = new Points(dGeo, dMat); dust.frustumCulled = false; scene.add(dust);
 
   return {

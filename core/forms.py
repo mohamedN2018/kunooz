@@ -100,8 +100,11 @@ class RegisterForm(UserCreationForm):
     
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['username'].widget.attrs.update({'placeholder': 'اختر اسم مستخدم فريد'})
-        self.fields['password1'].widget.attrs.update({'placeholder': 'أدخل كلمة المرور'})
+        self.fields['username'].widget.attrs.update({
+            'placeholder': 'اختر اسم مستخدم فريد', 'data-check-username': True,
+            'autocapitalize': 'none', 'spellcheck': 'false'})
+        self.fields['email'].widget.attrs.update({'data-check-email': True, 'autocapitalize': 'none'})
+        self.fields['password1'].widget.attrs.update({'placeholder': 'أدخل كلمة المرور', 'data-strength': True})
         self.fields['password2'].widget.attrs.update({'placeholder': 'أعد إدخال كلمة المرور'})
 
     def clean_email(self):
@@ -122,6 +125,21 @@ class ChangePasswordForm(PasswordChangeForm):
     old_password = forms.CharField(label='كلمة المرور الحالية', widget=forms.PasswordInput())
     new_password1 = forms.CharField(label='كلمة المرور الجديدة', widget=forms.PasswordInput())
     new_password2 = forms.CharField(label='تأكيد كلمة المرور', widget=forms.PasswordInput())
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['new_password1'].widget.attrs['data-strength'] = True
+
+
+@auto_style_form
+class CustomSetPasswordForm(SetPasswordForm):
+    """تعيين كلمة مرور جديدة بعد رابط الاستعادة (بنفس التنسيق ومؤشر القوة)."""
+    new_password1 = forms.CharField(label='كلمة المرور الجديدة', widget=forms.PasswordInput())
+    new_password2 = forms.CharField(label='تأكيد كلمة المرور', widget=forms.PasswordInput())
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['new_password1'].widget.attrs['data-strength'] = True
 
 
 # ======== فورمس المستخدمين ========
@@ -168,7 +186,7 @@ class PostForm(forms.ModelForm):
             'image', 'featured_image',
             'excerpt', 'link', 'link_delay', 'status',
             'seo_title', 'seo_description', 'seo_keywords',
-            'publish_date', 'deadline',
+            'publish_date', 'deadline', 'subtype',
         ]
         
         widgets = {
@@ -244,6 +262,13 @@ class PostForm(forms.ModelForm):
     def clean_image(self):
         return check_image_size(self.cleaned_data.get('image'))
 
+    def clean(self):
+        cleaned = super().clean()
+        subtype, category = cleaned.get('subtype'), cleaned.get('category')
+        if subtype and category and subtype not in Post.SUBTYPES_BY_SECTION.get(category.category_type, ()):
+            self.add_error('subtype', 'هذا النوع لا يناسب القسم المختار (كتاب/ملخص للكتب، منحة/تدريب للمنح).')
+        return cleaned
+
     def clean_tags_input(self):
         import re
         raw = self.cleaned_data.get('tags_input') or ''
@@ -271,7 +296,7 @@ class CommentForm(forms.ModelForm):
         model = Comment
         fields = ['name', 'email', 'content']
         widgets = {
-            'content': forms.Textarea(attrs={'rows': 4}),
+            'content': forms.Textarea(attrs={'rows': 4, 'maxlength': '2000', 'data-counter': '', 'autocomplete': 'off'}),
         }
 
 
@@ -297,7 +322,7 @@ class ContactForm(forms.Form):
     name = forms.CharField(label='الاسم', max_length=100)
     email = forms.EmailField(label='البريد الإلكتروني', max_length=254)
     subject = forms.CharField(label='الموضوع', max_length=150)
-    message = forms.CharField(label='الرسالة', max_length=3000, widget=forms.Textarea(attrs={'rows': 6}))
+    message = forms.CharField(label='الرسالة', max_length=3000, widget=forms.Textarea(attrs={'rows': 6, 'data-counter': ''}))
     # honeypot: حقل مخفي بالـ CSS؛ البوتات تملؤه فنتجاهل الرسالة بصمت
     website = forms.CharField(required=False, widget=forms.TextInput(attrs={
         'tabindex': '-1', 'autocomplete': 'off', 'aria-hidden': 'true'}))

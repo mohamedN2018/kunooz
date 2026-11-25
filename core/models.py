@@ -84,6 +84,8 @@ class Category(models.Model):
     ]
     
     name = models.CharField(max_length=100, verbose_name="الاسم")
+    slug = models.SlugField(max_length=120, unique=True, allow_unicode=True, blank=True, verbose_name="الرابط",
+                            help_text="يُولَّد تلقائياً من الاسم إن تُرك فارغاً")
     category_type = models.CharField(max_length=20, choices=CATEGORY_TYPES, verbose_name="نوع الفئة")
     description = models.TextField(blank=True, verbose_name="الوصف")
     icon = models.CharField(max_length=50, blank=True, verbose_name="الأيقونة")
@@ -97,8 +99,29 @@ class Category(models.Model):
     def __str__(self):
         return self.name
 
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = unique_category_slug(self.name, exclude_pk=self.pk)
+            update_fields = kwargs.get('update_fields')
+            if update_fields is not None and 'slug' not in update_fields:
+                kwargs['update_fields'] = [*update_fields, 'slug']
+        super().save(*args, **kwargs)
+
     def get_absolute_url(self):
-        return f"{reverse('search')}?category={self.category_type}"
+        if not self.slug:  # صف قديم لم يُملأ رابطه بعد: نعود لصفحة القسم العام
+            return reverse(self.category_type)
+        return reverse('category_posts', kwargs={'slug': self.slug})
+
+
+def unique_category_slug(name, exclude_pk=None, model=None):
+    """slug فريد من الاسم (يدعم العربية)؛ عند التكرار يُضاف -2 و-3... (يُستخدم أيضاً في ترحيل البيانات)."""
+    model = model or Category
+    base = slugify(name, allow_unicode=True)[:100] or 'category'
+    slug, i = base, 2
+    while model.objects.filter(slug=slug).exclude(pk=exclude_pk).exists():
+        slug = f"{base}-{i}"
+        i += 1
+    return slug
 
 
 class Tag(models.Model):
@@ -142,7 +165,29 @@ def live_post_count(prefix='posts__'):
     return models.Count('posts', filter=live_post_q(prefix), distinct=True)
 
 
+# كلمة التخمين القديمة لكل نوع فرعي (للمنشورات التي لم يُحدَّد نوعها بعد: عنوان أو كلمات مفتاحية تحتوي الكلمة)
+SUBTYPE_FALLBACK_WORDS = {'book': 'كتاب', 'summary': 'ملخص', 'scholarship': 'منحة', 'training': 'تدريب'}
+
+
+def subtype_q(subtype, prefix=''):
+    """
+    شرط Q لنوع فرعي: الحقل Post.subtype أولاً؛ وللصفوف التي نوعها فارغ فقط نعود لتخمين العنوان/الكلمات المفتاحية.
+    قيمة غير معروفة → None (لا تصفية). prefix للاستعلام من علاقة مثل 'posts__'.
+    """
+    word = SUBTYPE_FALLBACK_WORDS.get(subtype)
+    if not word:
+        return None
+    return (models.Q(**{f'{prefix}subtype': subtype}) |
+            (models.Q(**{f'{prefix}subtype': ''}) &
+             (models.Q(**{f'{prefix}title__icontains': word}) | models.Q(**{f'{prefix}seo_keywords__icontains': word}))))
+
+
 class PostQuerySet(models.QuerySet):
+    def of_subtype(self, subtype):
+        """المنشورات من نوع فرعي (book|summary|scholarship|training) مع الاحتياط القديم للصفوف غير المحدَّدة."""
+        q = subtype_q(subtype)
+        return self.filter(q) if q is not None else self
+
     def live(self):
         """
         المنشورات الظاهرة للزوار: حالتها "منشور" وتاريخ نشرها حلّ.
@@ -212,6 +257,20 @@ class Post(models.Model):
     tags = models.ManyToManyField(Tag, blank=True, related_name='posts', verbose_name="الوسوم")
     deadline = models.DateField(blank=True, null=True, verbose_name="آخر موعد للتقديم",
                                 help_text="للمنح والتدريبات: يظهر للزائر ويُستخدم في الترتيب")
+
+    # النوع الفرعي: كتاب/ملخص (الكتب) أو منحة/تدريب (المنح). فارغ = غير محدد (تُستخدم الكلمات المفتاحية كاحتياط في التصفية)
+    class Subtype(models.TextChoices):
+        BOOK = 'book', 'كتاب'
+        SUMMARY = 'summary', 'ملخص'
+        SCHOLARSHIP = 'scholarship', 'منحة دراسية'
+        TRAINING = 'training', 'تدريب'
+
+    SUBTYPES_BY_SECTION = {
+        'books': ('book', 'summary'),
+        'grants': ('scholarship', 'training'),
+    }
+    subtype = models.CharField(max_length=12, blank=True, default='', choices=Subtype.choices, verbose_name="النوع الفرعي",
+                               help_text="كتاب/ملخص للكتب، ومنحة/تدريب للمنح. يظهر كشارة على البطاقة ويُستخدم في التصفية")
 
     # الروابط
     link = models.URLField(blank=True, null=True, verbose_name="رابط خارجي")
@@ -284,6 +343,11 @@ class Post(models.Model):
                 i += 1
             self.slug = slug
         
+        # النوع الفرعي لا يصح إلا مع قسمه (كتاب/ملخص مع الكتب، منحة/تدريب مع المنح)
+        if self.subtype and self.category_id and (kwargs.get('update_fields') is None or 'subtype' in kwargs['update_fields']):
+            if self.subtype not in self.SUBTYPES_BY_SECTION.get(self.category.category_type, ()):
+                self.subtype = ''
+
         # تنظيف المحتوى من HTML خطير (XSS) لأنه يُعرض بدون escaping
         self.content = sanitize_html(self.content)
         # الملخص نص عادي: يُزال أي وسم HTML منه (يُعرض في البحث والقوائم والـ SEO)

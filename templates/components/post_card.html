@@ -1,5 +1,5 @@
 {% load ui %}{% comment %}
-بطاقة منشور واحدة لكل الموقع. المعاملات: post (مطلوب)، show_category (افتراضي: نعم)، index (لتتابع الظهور)، eager (للصور فوق الطيّ).
+بطاقة منشور واحدة لكل الموقع. المعاملات: post (مطلوب)، show_category (افتراضي: نعم)، index (لتتابع الظهور)، eager (للصور فوق الطيّ)، hl (نص بحث اختياري: يُميَّز في العنوان والملخص بـ <mark> بأمان).
 اللون يأتي من القسم: data-section = post.category.category_type.
 {% endcomment %}
 <article class="kz-card kz-card-hover kz-post-card" data-section="{{ post.category.category_type }}" data-reveal style="--i:{{ index|default:0 }};--vt-name:post-{{ post.pk }}">
@@ -12,7 +12,7 @@
         {% endif %}
         {% endwith %}
         {% if show_category|default_if_none:True %}
-        <span class="kz-badge kz-badge-section absolute top-3 end-3 backdrop-blur">{% category_icon post.category %}{{ post.category.name }}</span>
+        <a href="{{ post.category.get_absolute_url }}" class="kz-badge kz-badge-section absolute top-3 end-3 backdrop-blur hover:underline">{% category_icon post.category %}{{ post.category.name }}</a>
         {% endif %}
         {% if post.deadline and not post.deadline_passed and post.days_to_deadline <= 7 %}
         <span class="kz-badge kz-badge-danger absolute top-3 start-3">{% icon "hourglass" %}ينتهي قريباً</span>
@@ -21,8 +21,16 @@
         {% endif %}
     </div>
     <div class="kz-post-card__body">
-        <h3 class="kz-post-card__title vt-title" style="--vt-name:title-{{ post.pk }}"><a href="{{ post.get_absolute_url }}" dir="auto">{{ post.title }}</a></h3>
-        {% if post.excerpt %}<p class="kz-post-card__excerpt" dir="auto">{{ post.excerpt }}</p>{% endif %}
+        {% if post.subtype %}<p class="kz-post-card__kind"><span class="kz-badge kz-badge-section">{% if post.subtype == 'book' %}{% icon "book" %}{% elif post.subtype == 'summary' %}{% icon "file-text" %}{% elif post.subtype == 'scholarship' %}{% icon "graduation" %}{% else %}{% icon "target" %}{% endif %}{{ post.get_subtype_display }}</span></p>{% endif %}
+        <h3 class="kz-post-card__title vt-title" style="--vt-name:title-{{ post.pk }}"><a href="{{ post.get_absolute_url }}" dir="auto">{% if hl %}{{ post.title|highlight:hl }}{% else %}{{ post.title }}{% endif %}</a></h3>
+        {% if post.excerpt %}<p class="kz-post-card__excerpt" dir="auto">{% if hl %}{{ post.excerpt|highlight:hl }}{% else %}{{ post.excerpt }}{% endif %}</p>{% endif %}
+        {% if post.deadline %}
+        <p class="kz-post-card__deadline {% if post.deadline_passed %}is-past{% elif post.days_to_deadline <= 7 %}is-soon{% endif %}">
+            {% icon "hourglass" %}
+            <span>{% if post.deadline_passed %}انتهى التقديم في <time datetime="{{ post.deadline|date:'Y-m-d' }}">{{ post.deadline|date:"j F Y" }}</time>{% elif post.days_to_deadline == 0 %}آخر يوم للتقديم اليوم{% else %}آخر موعد <time datetime="{{ post.deadline|date:'Y-m-d' }}">{{ post.deadline|date:"j F Y" }}</time> · متبقٍ <span class="kz-num">{{ post.days_to_deadline }}</span> يوم{% endif %}</span>
+        </p>
+        {% endif %}
+        {% if show_author and post.author_id %}<p class="kz-post-card__author">{% icon "user" %}<a href="{% url 'author_posts' post.author_id %}" dir="auto">{{ post.author_name }}</a></p>{% endif %}
         <div class="kz-post-card__meta">
             <span class="inline-flex items-center gap-1">{% icon "calendar" %}<time datetime="{{ post.publish_date|default:post.created_at|date:'c' }}">{{ post.publish_date|default:post.created_at|date:"j F Y" }}</time></span>
             <span class="inline-flex items-center gap-1 kz-num">{% icon "eye" %}{{ post.views }}</span>

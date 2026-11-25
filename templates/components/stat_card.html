@@ -5,6 +5,6 @@
             <div class="kz-stat__value" {% if count %}data-count-to="{{ value|default:0 }}"{% endif %}>{{ value|default:0 }}</div>
             <div class="kz-stat__label">{{ label }}</div>
         </div>
-        {% if icon %}<span class="grid place-items-center size-11 rounded-xl" style="background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c-ink)">{% icon icon %}</span>{% endif %}
+        {% if icon %}<span class="grid shrink-0 place-items-center size-11 rounded-xl" style="background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c-ink)">{% icon icon %}</span>{% endif %}
     </div>
 </div>

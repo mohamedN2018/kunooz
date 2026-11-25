@@ -79,6 +79,7 @@ export function attachAutocomplete(input: HTMLInputElement, list: HTMLElement, o
 
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false');
   input.setAttribute('autocomplete', 'off');
   list.setAttribute('role', 'listbox');
   on(input, 'input', () => fetchHits(input.value.trim()));

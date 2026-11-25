@@ -5,7 +5,8 @@ import { PALETTE, createParticleMaterial, tickParticles } from '../utils/particl
 
 const factory: SceneFactory = ({ scene, camera, renderer, state }) => {
   const chest = new Group();
-  chest.position.set(0, -0.4, 0);
+  chest.position.set(0, -1.7, 0);
+  chest.scale.setScalar(0.5);
   scene.add(chest);
   const lineMat = new LineBasicMaterial({ color: PALETTE.grants, transparent: true, opacity: 0.95, blending: AdditiveBlending, depthWrite: false });
   const bodyG = new EdgesGeometry(new BoxGeometry(3, 1.7, 2));
@@ -25,7 +26,7 @@ const factory: SceneFactory = ({ scene, camera, renderer, state }) => {
   for (let i = 0; i < n; i++) { c.copy(Math.random() < 0.5 ? PALETTE.grants : PALETTE.green); col.set([c.r, c.g, c.b], i * 3); seed[i] = Math.random(); life[i] = Math.random(); }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('color', new BufferAttribute(col, 3)); g.setAttribute('aSeed', new BufferAttribute(seed, 1));
-  const mat = createParticleMaterial(2.4, 1, 0);
+  const mat = createParticleMaterial(5, 1, 0);
   const sparks = new Points(g, mat); sparks.frustumCulled = false; scene.add(sparks);
 
   camera.position.set(0, 1.5, 9);
@@ -36,7 +37,7 @@ const factory: SceneFactory = ({ scene, camera, renderer, state }) => {
       lineMat.blending = s.dark ? AdditiveBlending : NormalBlending;
       const near = 1 - Math.min(1, Math.hypot(s.pointer.x, s.pointer.y) * 0.9);
       open += (near - open) * Math.min(1, s.dt * 3);
-      lidPivot.rotation.x = -open * 1.2;
+      lidPivot.rotation.x = -open * 0.95;
       chest.rotation.y += (s.pointer.x * 0.8 - chest.rotation.y) * Math.min(1, s.dt * 2);
       chest.rotation.x += (-s.pointer.y * 0.25 - chest.rotation.x) * Math.min(1, s.dt * 2);
       const arr = g.attributes.position.array as Float32Array;

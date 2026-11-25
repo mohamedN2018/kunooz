@@ -1,21 +1,63 @@
-{% extends "pages/_page.html" %}
+{% extends "pages/_page.html" %}{% load ui %}
 {% block title %}من نحن - {{ site.site_name|default:"كنوز" }}{% endblock %}
 {% block meta_description %}تعرّف على {{ site.site_name|default:"كنوز" }}: {{ site.site_description|default:"منصة تعليمية عربية"|striptags|truncatechars:140 }}{% endblock %}
+{% block page_eyebrow %}{% icon "info" %}عن المنصة{% endblock %}
 {% block page_title %}من نحن{% endblock %}
-{% block page_lead %}<p class="mt-2 opacity-90">{{ site.site_description|default:"منصة تعليمية عربية" }}</p>{% endblock %}
+{% block page_lead %}<p class="mt-3 text-lg text-ink-2 max-w-2xl" data-reveal style="--i:1">{{ site.site_description|default:"منصة تعليمية عربية" }}</p>{% endblock %}
+{% block page_width %}max-w-4xl{% endblock %}
+{% block page_body_width %}max-w-4xl{% endblock %}
 {% block page_body %}
-    {% if site.about_content %}
-        {{ site.about_content|linebreaks }}
-    {% else %}
-        <p><strong>{{ site.site_name|default:"كنوز" }}</strong> منصة عربية تجمع في مكان واحد الكورسات والمقالات وفرص المنح والتدريب والكتب والملخصات، لتسهيل الوصول إلى المعرفة المفيدة باللغة العربية.</p>
-        <h2>ماذا ستجد هنا</h2>
-        <ul>
-            {% for label, n in counts %}<li>{{ label }}: {{ n }} منشور</li>{% endfor %}
-        </ul>
-        <p>نراجع المحتوى قبل نشره، ونحدّث فرص المنح بمواعيد التقديم الخاصة بها.</p>
-    {% endif %}
-    {% if site.contact_email %}
-    <h2>تواصل معنا</h2>
-    <p>للاقتراحات أو التصحيحات أو التعاون: <a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a></p>
-    {% endif %}
+<div class="grid gap-8">
+    <div class="kz-card p-5 sm:p-8 md:p-10" data-reveal>
+        <div class="kz-prose max-w-none">
+            {% if site.about_content %}
+                {{ site.about_content|linebreaks }}
+            {% else %}
+                <p><strong>{{ site.site_name|default:"كنوز" }}</strong> منصة عربية تجمع في مكان واحد الكورسات والمقالات وفرص المنح والتدريب والكتب والملخصات، لتسهيل الوصول إلى المعرفة المفيدة باللغة العربية.</p>
+                <p>نراجع المحتوى قبل نشره، ونحدّث فرص المنح بمواعيد التقديم الخاصة بها.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <section aria-labelledby="about-stats">
+        <h2 id="about-stats" class="text-2xl font-extrabold mb-4">ماذا ستجد هنا</h2>
+        <div class="grid gap-4 grid-cols-2 lg:grid-cols-4" data-reveal-group>
+            {% for key, label, n in section_counts %}
+            <a href="{% url key %}" class="block kz-card-hover rounded-[var(--radius-card)]" data-reveal data-section="{{ key }}" aria-label="{{ label }}: {{ n }} منشور">
+                {% include "components/stat_card.html" with label=label value=n icon=key section=key count=True %}
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section aria-labelledby="about-how">
+        <h2 id="about-how" class="text-2xl font-extrabold mb-4">كيف نعمل</h2>
+        <div class="grid gap-4 md:grid-cols-3" data-reveal-group>
+            <div class="kz-card kz-card-pad" data-reveal>
+                <span class="grid place-items-center size-11 rounded-xl mb-3" style="background:color-mix(in srgb,var(--kz-courses) 16%,transparent);color:var(--kz-courses-ink)">{% icon "compass" %}</span>
+                <h3 class="text-lg">كل شيء في مكان واحد</h3>
+                <p class="text-ink-2 text-sm mt-1">كورسات ومقالات ومنح وكتب بالعربية، بدل البحث في عشرات المواقع.</p>
+            </div>
+            <div class="kz-card kz-card-pad" data-reveal style="--i:1">
+                <span class="grid place-items-center size-11 rounded-xl mb-3" style="background:color-mix(in srgb,var(--kz-articles) 16%,transparent);color:var(--kz-articles-ink)">{% icon "file-check" %}</span>
+                <h3 class="text-lg">مراجعة قبل النشر</h3>
+                <p class="text-ink-2 text-sm mt-1">يمرّ المحتوى على مراجعة قبل ظهوره، وتُراجَع التعليقات قبل نشرها.</p>
+            </div>
+            <div class="kz-card kz-card-pad" data-reveal style="--i:2">
+                <span class="grid place-items-center size-11 rounded-xl mb-3" style="background:color-mix(in srgb,var(--kz-grants) 16%,transparent);color:var(--kz-grants-ink)">{% icon "hourglass" %}</span>
+                <h3 class="text-lg">مواعيد واضحة للمنح</h3>
+                <p class="text-ink-2 text-sm mt-1">نعرض آخر موعد للتقديم والأيام المتبقية على كل فرصة.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="kz-card kz-glass kz-card-pad md:p-10 text-center" aria-labelledby="about-contact" data-reveal>
+        <h2 id="about-contact" class="text-2xl font-extrabold">للاقتراحات أو التصحيحات أو التعاون</h2>
+        <p class="text-ink-2 mt-2">يسعدنا سماع رأيك.</p>
+        <div class="mt-5 flex flex-wrap justify-center gap-3">
+            <a href="{% url 'contact' %}" class="kz-btn kz-btn-primary">{% icon "mail" %}تواصل معنا</a>
+            {% if site.contact_email %}<a href="mailto:{{ site.contact_email }}" class="kz-btn kz-btn-secondary"><span dir="ltr">{{ site.contact_email }}</span></a>{% endif %}
+        </div>
+    </section>
+</div>
 {% endblock %}

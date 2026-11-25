@@ -4,6 +4,6 @@
         <li><a href="{% url 'home' %}" class="hover:text-brand">الرئيسية</a></li>
         {% if parent_url %}<li aria-hidden="true">{% icon "chevron-left" %}</li><li><a href="{{ parent_url }}" class="hover:text-brand">{{ parent_label }}</a></li>{% endif %}
         <li aria-hidden="true">{% icon "chevron-left" %}</li>
-        <li aria-current="page" class="text-ink-2 truncate max-w-[16rem]">{{ current }}</li>
+        <li aria-current="page" class="text-ink-2 truncate max-w-[16rem]" dir="auto">{{ current }}</li>
     </ol>
 </nav>

@@ -16,6 +16,22 @@
         return document.documentElement.classList.contains('dark');
     }
 
+    // الشريط اللاصق: ارتفاع هيدر الموقع (4.25rem = 68px) + شريط إجراءات المحرر إن وُجد + هامش صغير
+    function stickyOffset() {
+        var header = document.querySelector('.kz-header');
+        var bar = document.querySelector('[data-editor-bar]');
+        var h = header ? header.getBoundingClientRect().height : 68;
+        var b = bar ? bar.getBoundingClientRect().height + 8 : 0;
+        return Math.round(h + b + 8);
+    }
+
+    // ثيم Jodit يتبع ثيم الموقع (الألوان نفسها من tokens في post-editor.css؛ الصنف يغطي النوافذ المنبثقة)
+    function applyTheme(editor) {
+        var dark = isDark();
+        editor.o.theme = dark ? 'dark' : 'default';
+        if (editor.container) editor.container.classList.toggle('jodit_theme_dark', dark);
+    }
+
     var BUTTONS = [
         'undo', 'redo', '|',
         'paragraph', 'bold', 'italic', 'underline', 'strikethrough', '|',
@@ -38,7 +54,7 @@
             // المحرر يُنشأ داخل تبويب مخفي (عرضه 0) فكان الوضع التكيفي يختار شريط الموبايل المختصر
             toolbarAdaptive: false,
             toolbarSticky: true,
-            toolbarStickyOffset: 70,
+            toolbarStickyOffset: stickyOffset(),
             buttons: BUTTONS,
             buttonsMD: BUTTONS,
             buttonsSM: ['bold', 'italic', 'underline', '|', 'ul', 'ol', '|', 'paragraph', 'link', 'image', '|', 'undo', 'redo', 'dots'],
@@ -87,7 +103,7 @@
                     }
                 }
             },
-            style: { fontFamily: 'Cairo, sans-serif', fontSize: '16px', lineHeight: '1.9' }
+            style: { fontFamily: '"Cairo Variable", Cairo, sans-serif', fontSize: '17px', lineHeight: '1.95' }
         });
 
         // المحتوى يُكتب في الـ textarea تلقائياً؛ نتأكد قبل الإرسال أيضاً
@@ -96,6 +112,10 @@
             form.addEventListener('submit', function () { textarea.value = editor.value; }, true);
         }
         textarea.joditEditor = editor;
+
+        applyTheme(editor);
+        window.addEventListener('kz:theme', function () { applyTheme(editor); });
+        window.addEventListener('resize', function () { editor.o.toolbarStickyOffset = stickyOffset(); });
     }
 
     function initAll() {

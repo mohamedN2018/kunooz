@@ -1,58 +1,69 @@
-{% extends "base.html" %}
+{% extends "layouts/app.html" %}{% load ui %}
 {% block title %}إعدادات الموقع - كنوز{% endblock %}
-{% block meta %}<meta name="robots" content="noindex, nofollow">{% endblock %}
-{% block content %}
+{% block app_title %}إعدادات الموقع{% endblock %}
+{% block app_lead %}التحكم في الإعدادات العامة والتعليقات والإعلانات والصفحات القانونية{% endblock %}
+{% block app_body %}
+<form method="post" enctype="multipart/form-data" novalidate class="kz-dash space-y-6" data-once>
+    {% csrf_token %}
+    {% if form.errors %}
+    <div class="kz-alert kz-alert-error" role="alert">{% icon "x-circle" %}<span>تعذّر حفظ الإعدادات، راجع الحقول المظلّلة بالأخطاء أدناه.</span></div>
+    {% endif %}
+    {% for err in form.non_field_errors %}<div class="kz-alert kz-alert-error" role="alert">{% icon "x-circle" %}<span>{{ err }}</span></div>{% endfor %}
 
-<div class="max-w-5xl mx-auto px-4 py-6">
+    <fieldset class="kz-fieldset">
+        <legend>{% icon "settings" %}الموقع</legend>
+        <div class="kz-fieldset__grid">
+            {% include "components/form_field.html" with field=form.site_name %}
+            {% include "components/form_field.html" with field=form.contact_email icon="mail" %}
+            <div class="is-wide">{% include "components/form_field.html" with field=form.site_description %}</div>
+            <div class="is-wide">
+                {% if site_settings.site_logo %}<img src="{{ site_settings.site_logo.url }}" width="160" height="64" class="mb-2 h-16 w-auto rounded-lg border border-line bg-raised p-1" alt="شعار الموقع الحالي">{% endif %}
+                {% include "components/form_field.html" with field=form.site_logo %}
+            </div>
+            {% include "components/form_field.html" with field=form.default_link_delay %}
+            <div class="self-end">{% include "components/form_field.html" with field=form.maintenance_mode %}</div>
+        </div>
+    </fieldset>
 
-    <div class="mb-6">
-        <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100">إعدادات الموقع</h1>
-        <p class="text-sm text-gray-500 dark:text-gray-400">التحكم في الإعدادات العامة والمحتوى الأساسي</p>
+    <fieldset class="kz-fieldset">
+        <legend>{% icon "message" %}التعليقات</legend>
+        <div class="kz-fieldset__grid">
+            {% include "components/form_field.html" with field=form.allow_comments %}
+            {% include "components/form_field.html" with field=form.require_comment_approval %}
+        </div>
+    </fieldset>
+
+    <fieldset class="kz-fieldset">
+        <legend>{% icon "megaphone" %}الإعلانات</legend>
+        <div class="kz-fieldset__grid">
+            <div class="is-wide">{% include "components/form_field.html" with field=form.ads_enabled %}</div>
+            {% include "components/form_field.html" with field=form.adsense_client %}
+            <div class="is-wide">{% include "components/form_field.html" with field=form.ads_txt %}</div>
+        </div>
+    </fieldset>
+
+    <fieldset class="kz-fieldset">
+        <legend>{% icon "scroll" %}الصفحات القانونية</legend>
+        <p class="kz-help mb-3">اترك الحقل فارغاً لاستخدام النص الافتراضي الذي يصف ما يجمعه الموقع فعلاً.</p>
+        <div class="kz-fieldset__grid">
+            <div class="is-wide">{% include "components/form_field.html" with field=form.about_content %}</div>
+            <div class="is-wide">{% include "components/form_field.html" with field=form.privacy_content %}</div>
+            <div class="is-wide">{% include "components/form_field.html" with field=form.terms_content %}</div>
+        </div>
+    </fieldset>
+
+    <fieldset class="kz-fieldset">
+        <legend>{% icon "share" %}وسائل التواصل الاجتماعي</legend>
+        <div class="kz-fieldset__grid">
+            {% include "components/form_field.html" with field=form.facebook_url icon="facebook" %}
+            {% include "components/form_field.html" with field=form.instagram_url icon="instagram" %}
+            {% include "components/form_field.html" with field=form.youtube_url icon="youtube" %}
+        </div>
+    </fieldset>
+
+    <div class="kz-glass kz-savebar">
+        <a href="{% url 'control_dashboard' %}" class="kz-btn kz-btn-secondary">رجوع</a>
+        <button type="submit" class="kz-btn kz-btn-primary">{% icon "save" %}حفظ التغييرات</button>
     </div>
-
-    <form method="post" enctype="multipart/form-data" novalidate
-          class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-6 space-y-6">
-        {% csrf_token %}
-
-        {% if form.non_field_errors %}
-            <div class="p-3 rounded bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300" role="alert">{{ form.non_field_errors }}</div>
-        {% endif %}
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {% for field in form %}
-                <div class="{% if field.field.widget.input_type == 'checkbox' %}flex items-start gap-3{% else %}md:col-span-1{% endif %}{% if field.name == 'site_description' or field.name == 'ads_txt' or field.name == 'about_content' or field.name == 'privacy_content' or field.name == 'terms_content' %} md:col-span-2{% endif %}">
-                    {% if field.field.widget.input_type == 'checkbox' %}
-                        <div class="pt-1">{{ field }}</div>
-                        <div>
-                            <label for="{{ field.id_for_label }}" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ field.label }}</label>
-                            {% if field.help_text %}<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ field.help_text }}</p>{% endif %}
-                        </div>
-                    {% else %}
-                        <div class="w-full">
-                            <label for="{{ field.id_for_label }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ field.label }}</label>
-                            {% if field.name == 'site_logo' and site_settings.site_logo %}
-                                <img src="{{ site_settings.site_logo.url }}" class="h-16 w-auto rounded border dark:border-gray-700 mb-2" alt="شعار الموقع الحالي">
-                            {% endif %}
-                            {{ field }}
-                            {% if field.help_text %}<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ field.help_text }}</p>{% endif %}
-                        </div>
-                    {% endif %}
-                    {% for err in field.errors %}<p class="text-red-600 text-sm mt-1 w-full" role="alert">{{ err }}</p>{% endfor %}
-                </div>
-            {% endfor %}
-        </div>
-
-        <div class="flex justify-end gap-3 pt-4 border-t dark:border-gray-700">
-            <a href="{% url 'control_dashboard' %}"
-               class="px-4 py-2 rounded-md bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600">
-                رجوع
-            </a>
-            <button type="submit" class="px-6 py-2 rounded-md bg-blue-600 text-white hover:bg-blue-700 transition">
-                حفظ التغييرات
-            </button>
-        </div>
-    </form>
-
-</div>
-
+</form>
 {% endblock %}

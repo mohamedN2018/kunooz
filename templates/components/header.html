@@ -5,7 +5,7 @@
 
         <a href="{% url 'home' %}" class="kz-logo" aria-label="{{ url_media.site_name|default:'كنوز' }} — الرئيسية">
             {% if url_media.site_logo %}
-            <img src="{{ url_media.site_logo.url }}" alt="" height="40" style="height:2.5rem;width:auto">
+            <img src="{{ url_media.site_logo.url }}" alt="" width="160" height="40" style="height:2.5rem;width:auto">
             {% else %}
             <picture><source srcset="{% static 'images/logo-sm.webp' %}" type="image/webp"><img src="{% static 'images/logo-sm.png' %}" alt="" width="109" height="40" fetchpriority="high"></picture>
             {% endif %}

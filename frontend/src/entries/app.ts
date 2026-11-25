@@ -1,6 +1,7 @@
 // لوحات المستخدم والطاقم: تحديد الكل، إجراءات AJAX للتعليقات (موافقة/رفض)، وفلاتر الجداول
 import { $$, csrfToken, on } from '@/ui/dom';
 import { toast } from '@/ui/toast';
+import { initSideScroll } from '@/ui/side-scroll';
 
 function initSelectAll(): void {
   $$<HTMLInputElement>('[data-select-all]').forEach((master) => {
@@ -38,3 +39,4 @@ function initAjaxActions(): void {
 
 initSelectAll();
 initAjaxActions();
+initSideScroll();

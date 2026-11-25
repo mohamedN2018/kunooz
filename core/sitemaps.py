@@ -44,3 +44,13 @@ class TagSitemap(HttpsDomainSitemap):
         from .models import Tag
         # الوسوم التي لها منشور ظاهر فقط (صفحات فارغة تضر SEO)
         return Tag.objects.filter(posts__in=Post.objects.live()).distinct().order_by("name")
+
+
+class CategorySitemap(HttpsDomainSitemap):
+    changefreq = "weekly"
+    priority = 0.6
+
+    def items(self):
+        from .models import Category
+        # الفئات التي لها منشور ظاهر فقط (صفحات فارغة تضر SEO)
+        return Category.objects.filter(posts__in=Post.objects.live()).exclude(slug='').distinct().order_by("name")
