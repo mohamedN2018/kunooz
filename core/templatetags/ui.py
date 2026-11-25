@@ -201,3 +201,29 @@ def highlight(text, query):
     يعامل المدخل كنص عادي دائماً (يهرّبه) فلا يُفلت منه HTML."""
     from core.search import highlight_html
     return highlight_html(text, query)
+
+
+# ======================================================================
+# {% capture as var %}...{% endcapture %}: يرسم المحتوى مرة ويخزّنه كنص عادي (بلا HTML ومسافات مكررة)
+# ليُستعمل في أكثر من مكان (title / og:title / description) دون تكرار كتل القوالب الفرعية.
+# ======================================================================
+class CaptureNode(template.Node):
+    def __init__(self, nodelist, var):
+        self.nodelist, self.var = nodelist, var
+
+    def render(self, context):
+        from django.utils.html import strip_tags
+        import html as _html
+        text = _html.unescape(strip_tags(self.nodelist.render(context)))
+        context[self.var] = ' '.join(text.split())
+        return ''
+
+
+@register.tag('capture')
+def do_capture(parser, token):
+    bits = token.split_contents()
+    if len(bits) != 3 or bits[1] != 'as':
+        raise template.TemplateSyntaxError("الصيغة: {% capture as اسم %}")
+    nodelist = parser.parse(('endcapture',))
+    parser.delete_first_token()
+    return CaptureNode(nodelist, bits[2])

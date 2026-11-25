@@ -25,7 +25,7 @@
 <section aria-labelledby="recent-title" class="space-y-3">
     <div class="flex items-center justify-between gap-3">
         <h2 id="recent-title" class="text-xl font-extrabold">آخر منشوراتي</h2>
-        <a href="{% url 'my_posts' %}" class="inline-flex items-center gap-1.5 whitespace-nowrap text-brand font-bold text-sm hover:underline">عرض الكل {% icon "arrow-right" "kz-icon-dir" %}</a>
+        <a href="{% url 'my_posts' %}" class="inline-flex items-center gap-1.5 whitespace-nowrap text-brand font-bold text-sm hover:underline min-h-10">عرض الكل {% icon "arrow-right" "kz-icon-dir" %}</a>
     </div>
     {% include "includes/posts_table.html" with posts=posts show_author=False %}
 </section>

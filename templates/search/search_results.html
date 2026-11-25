@@ -2,7 +2,7 @@
 
 {% block title %}{% if query %}نتائج البحث عن «{{ query }}» - كنوز{% else %}البحث - كنوز{% endif %}{% endblock %}
 {# صفحات نتائج البحث لا تُفهرس (محتوى مكرر)، لكن تُتتبَّع روابطها #}
-{% block meta %}{% if query or category_filter %}<meta name="robots" content="noindex, follow">{% endif %}{{ block.super }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, follow">{% endblock %}
 {% block scene %}search{% endblock %}
 
 {% block content %}

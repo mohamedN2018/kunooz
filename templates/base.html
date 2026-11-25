@@ -4,20 +4,28 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="google-site-verification" content="TzQXBlOmuqIETxQ13-mxqUPvVRcUEBLyaKeAZLxjb1c" />
+    {% capture as kz_title %}{% block title %}{{ url_media.site_name|default:'كنوز' }}{% endblock %}{% endcapture %}
+    {% capture as kz_desc %}{% block meta_description %}{{ url_media.site_description|default:'منصة كنوز: كورسات، مقالات، منح وتدريبات، كتب وملخصات' }}{% endblock %}{% endcapture %}
     {% block meta %}
-    <meta name="description" content="{% block meta_description %}{{ url_media.site_description|default:'منصة كنوز: كورسات، مقالات، منح وتدريبات، كتب وملخصات' }}{% endblock %}">
-    <link rel="canonical" href="https://{{ request.get_host }}{{ request.path }}">
+    <meta name="description" content="{{ kz_desc|truncatechars:160 }}">
+    {% block robots %}{% if seo_noindex %}<meta name="robots" content="noindex, follow">{% else %}<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">{% endif %}{% endblock %}
+    <link rel="canonical" href="{{ seo_canonical }}">
+    <link rel="alternate" hreflang="ar" href="{{ seo_canonical }}">
+    <link rel="alternate" hreflang="x-default" href="{{ seo_canonical }}">
     <meta property="og:site_name" content="{{ url_media.site_name|default:'كنوز' }}">
-    <meta property="og:title" content="{% block og_title %}{{ url_media.site_name|default:'كنوز' }}{% endblock %}">
-    <meta property="og:description" content="{{ url_media.site_description|default:'منصة كنوز التعليمية' }}">
-    {% if url_media.site_logo %}<meta property="og:image" content="{% block og_image %}{{ request.scheme }}://{{ request.get_host }}{{ url_media.site_logo.url }}{% endblock %}">{% endif %}
-    <meta property="og:url" content="https://{{ request.get_host }}{{ request.path }}">
+    <meta property="og:title" content="{% block og_title %}{{ kz_title }}{% endblock %}">
+    <meta property="og:description" content="{{ kz_desc|truncatechars:200 }}">
+    <meta property="og:image" content="{% block og_image %}{% if url_media.site_logo %}{{ seo_origin }}{{ url_media.site_logo.url }}{% else %}{{ seo_origin }}{% static 'images/logo.png' %}{% endif %}{% endblock %}">
+    <meta property="og:url" content="{{ seo_canonical }}">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="ar_AR">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="{{ kz_title }}">
+    <meta name="twitter:description" content="{{ kz_desc|truncatechars:200 }}">
     {% endblock %}
     {% block extra_head %}{% endblock %}
 
-    <title>{% block title %}{{ url_media.site_name|default:'كنوز' }}{% endblock %}</title>
+    <title>{{ kz_title }}</title>
 
     <link rel="icon" href="{% static 'images/favicon.ico' %}" sizes="any">
     <link rel="alternate" type="application/rss+xml" title="{{ url_media.site_name|default:'كنوز' }} — أحدث المنشورات" href="{% url 'feed' %}">
@@ -67,8 +75,9 @@
         "@context": "https://schema.org",
         "@type": "Organization",
         "name": "{{ url_media.site_name|default:'كنوز'|escapejs }}",
-        "url": "https://{{ request.get_host }}/",
-        "logo": "https://{{ request.get_host }}{% if url_media.site_logo %}{{ url_media.site_logo.url }}{% else %}{% static 'images/logo.png' %}{% endif %}"
+        "url": "{{ seo_origin }}/",
+        "logo": "{{ seo_origin }}{% if url_media.site_logo %}{{ url_media.site_logo.url }}{% else %}{% static 'images/logo.png' %}{% endif %}"{% if url_media.facebook_url or url_media.instagram_url or url_media.youtube_url %},
+        "sameAs": [{% if url_media.facebook_url %}"{{ url_media.facebook_url|escapejs }}"{% endif %}{% if url_media.instagram_url %}{% if url_media.facebook_url %}, {% endif %}"{{ url_media.instagram_url|escapejs }}"{% endif %}{% if url_media.youtube_url %}{% if url_media.facebook_url or url_media.instagram_url %}, {% endif %}"{{ url_media.youtube_url|escapejs }}"{% endif %}]{% endif %}
         }
     </script>
 

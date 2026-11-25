@@ -16,8 +16,11 @@ class HttpsDomainSitemap(Sitemap):
 
 
 class StaticViewSitemap(HttpsDomainSitemap):
-    changefreq = "daily"
-    priority = 1.0
+    def priority(self, item):
+        return {"home": 1.0, "courses": 0.9, "articles": 0.9, "grants": 0.9, "books": 0.9}.get(item, 0.3)
+
+    def changefreq(self, item):
+        return "daily" if item in ("home", "courses", "articles", "grants", "books") else "yearly"
 
     def items(self):
         return ["home", "courses", "articles", "grants", "books", "about", "privacy", "terms", "contact", "advertise"]

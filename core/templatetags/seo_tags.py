@@ -85,3 +85,27 @@ def website_jsonld(site=None):
             'query-input': 'required name=search_term_string',
         },
     })
+
+
+@register.simple_tag(takes_context=True)
+def collection_jsonld(context, title, posts=None):
+    """صفحة قائمة (قسم/فئة/كاتب/وسم): CollectionPage + ItemList لأول منشورات + BreadcrumbList."""
+    url = context.get('seo_canonical') or _abs(context['request'].path)
+    items = []
+    for i, p in enumerate(list(posts or [])[:12], 1):
+        try:
+            items.append({'@type': 'ListItem', 'position': i, 'url': _abs(p.get_absolute_url()), 'name': p.display_title})
+        except Exception:
+            continue
+    page = {
+        '@context': 'https://schema.org', '@type': 'CollectionPage', 'name': str(title), 'url': url, 'inLanguage': 'ar',
+        'isPartOf': {'@type': 'WebSite', 'url': _abs('/')},
+    }
+    if items:
+        page['mainEntity'] = {'@type': 'ItemList', 'itemListElement': items}
+    crumbs = [('الرئيسية', _abs('/')), (str(title), url.split('?')[0])]
+    breadcrumb = {
+        '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+        'itemListElement': [{'@type': 'ListItem', 'position': i, 'name': n, 'item': u} for i, (n, u) in enumerate(crumbs, 1)],
+    }
+    return _dump(page) + _dump(breadcrumb)

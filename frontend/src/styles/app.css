@@ -257,7 +257,7 @@
   .kz-alert-info { background: var(--kz-info-bg); color: var(--kz-info); border-color: color-mix(in srgb, var(--kz-info) 30%, transparent); }
 
   /* ----- الجداول ----- */
-  .kz-table-wrap { overflow-x: auto; border: 1px solid var(--kz-line); border-radius: var(--radius-card); background: var(--kz-surface); }
+  .kz-table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--kz-line); border-radius: var(--radius-card); background: var(--kz-surface); }
   .kz-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
   .kz-table th { text-align: start; padding: .75rem 1rem; font-size: .8rem; color: var(--kz-muted); font-weight: 700; background: var(--kz-raised); white-space: nowrap; }
   .kz-table td { padding: .75rem 1rem; border-block-start: 1px solid var(--kz-line); vertical-align: middle; }
@@ -647,3 +647,34 @@ html.no-motion #kz-stage canvas { display: none; }
   .kz-pagehead::before { -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
 }
 /* ==== a1-sections:end ==== */
+
+/* ==== responsive-reader:start (تحسينات الموبايل والقراءة) ==== */
+@layer components {
+  /* حجم خط المقال يتحكم فيه القارئ (post.ts يضبط --kz-prose-scale ويحفظه) */
+  .kz-prose { font-size: calc(1.1rem * var(--kz-prose-scale, 1)); }
+  .kz-reader-tools { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; }
+  .kz-reader-tools button { min-inline-size: 2.5rem; min-block-size: 2.5rem; padding: .25rem .6rem; border-radius: .7rem; border: 1px solid var(--kz-line); background: var(--kz-surface); color: var(--kz-ink-2); font-weight: 800; line-height: 1; transition: all var(--dur-2) var(--ease); }
+  .kz-reader-tools button:hover { border-color: var(--kz-brand); color: var(--kz-ink); }
+  .kz-reader-tools button:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* الموبايل: عمود القراءة بعرض الشاشة تقريباً (بدل بطاقة تأكل 40px من العرض) */
+  @media (max-width: 639.98px) {
+    .kz-article-card { margin-inline: -1rem; border-radius: 0; border-inline-width: 0; padding: 1.25rem 1rem; box-shadow: none; }
+    .kz-prose { font-size: calc(1.06rem * var(--kz-prose-scale, 1)); line-height: 1.95; }
+    .kz-prose h2 { font-size: 1.4rem; } .kz-prose h3 { font-size: 1.18rem; }
+    .kz-prose blockquote { padding: .85rem 1rem; }
+  }
+
+  /* اللمس: أهداف أكبر (WCAG 2.5.8) للشارات/الروابط الصغيرة وزر إغلاق الرسائل */
+  @media (pointer: coarse) {
+    a.kz-badge, a.kz-chip { min-block-size: 2.25rem; }
+    a.kz-btn-sm, button.kz-btn-sm { min-block-size: 2.5rem; }
+    input[type=checkbox], input[type=radio] { inline-size: 1.35rem; block-size: 1.35rem; }
+    [data-dismiss] { min-inline-size: 2.5rem; min-block-size: 2.5rem; display: inline-grid; place-items: center; }
+    .kz-footer a, footer a { padding-block: .35rem; display: inline-block; }
+  }
+  .kz-badge { font-size: .8125rem; }
+}
+/* ==== responsive-reader:end ==== */
+/* عناصر .sr-only (position:absolute) داخل حاويات التمرير كانت تتسرب خارجها وتولّد تمريراً أفقياً للصفحة */
+@layer components { .kz-table-wrap, .kz-card, .kz-panel { position: relative; } }

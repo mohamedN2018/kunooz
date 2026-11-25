@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.cache import cache
 
 from .models import (
@@ -33,3 +34,15 @@ def heroSections(request):
         "hero_sections": hero,
         "hero_bg_available": hero_bg_available,
     }
+
+
+def seo(request):
+    """قيم SEO موحّدة: النطاق الرئيسي (لا host الطلب)، canonical بصفحة الترقيم، وnoindex لصفحات التصفية/الترتيب."""
+    origin = f"https://{settings.MAIN_DOMAIN}"
+    canonical = origin + request.path
+    page = request.GET.get("page", "")
+    if page.isdigit() and 1 < int(page) < 10000:
+        canonical += f"?page={int(page)}"
+    # أي بارامتر غير page = نسخة مكررة (فرز/تصفية/بحث) → noindex,follow
+    noindex = any(k != "page" for k in request.GET.keys())
+    return {"seo_origin": origin, "seo_canonical": canonical, "seo_noindex": noindex}

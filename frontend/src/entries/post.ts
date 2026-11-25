@@ -53,3 +53,30 @@ function initProgress(): void {
 
 initToc();
 initProgress();
+
+// حجم خط القراءة: 5 درجات، يُحفظ في localStorage ويُطبَّق قبل الرسم من نفس المفتاح
+const STEPS = [0.88, 0.94, 1, 1.12, 1.26];
+function initFontSize(): void {
+  const tools = $<HTMLElement>('[data-reader-tools]');
+  if (!tools) return;
+  let i = 2;
+  try { const v = parseInt(localStorage.getItem('kz-font') ?? '', 10); if (v >= 0 && v < STEPS.length) i = v; } catch { /* خاصية التخزين غير متاحة */ }
+  const apply = () => {
+    document.documentElement.style.setProperty('--kz-prose-scale', String(STEPS[i]));
+    try { localStorage.setItem('kz-font', String(i)); } catch { /* تجاهل */ }
+    $$<HTMLButtonElement>('[data-font-step]', tools).forEach((b) => {
+      const d = Number(b.dataset.fontStep);
+      b.disabled = (d < 0 && i === 0) || (d > 0 && i === STEPS.length - 1);
+    });
+  };
+  tools.hidden = false;
+  tools.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-font-step]');
+    if (!b) return;
+    const d = Number(b.dataset.fontStep);
+    i = d === 0 ? 2 : Math.min(STEPS.length - 1, Math.max(0, i + d));
+    apply();
+  });
+  apply();
+}
+initFontSize();

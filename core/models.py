@@ -470,8 +470,14 @@ class Post(models.Model):
 
     @property
     def display_description(self):
-        from django.utils.html import strip_tags
-        return self.seo_description or self.excerpt or strip_tags(self.content)[:160]
+        import html as _html
+        import re as _re
+        from django.utils.text import Truncator
+        if self.seo_description or self.excerpt:
+            return self.seo_description or self.excerpt
+        # من المحتوى: الوسوم تُستبدل بمسافة (وإلا التصقت الكلمات بين الفقرات) ثم قص عند حدّ كلمة
+        text = _html.unescape(_re.sub(r'<[^>]+>', ' ', self.content or ''))
+        return Truncator(' '.join(text.split())).chars(160)
     
     @property
     def card_image(self):

@@ -2,6 +2,7 @@
 import re
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.cache import cache
 from django.core.files.base import ContentFile
@@ -81,7 +82,7 @@ class PostDetailTests(PublicBase):
         body = self.client.get(post.get_absolute_url()).content.decode()
         self.assertIn('aria-label="مسار التنقل"', body)
         self.assertIn(f'href="{reverse("articles")}"', body)
-        self.assertIn(f'data-copy="https://testserver{post.get_absolute_url()}"', body)
+        self.assertIn(f'data-copy="https://{settings.MAIN_DOMAIN}{post.get_absolute_url()}"', body)
         self.assertNotIn('onclick=', body)
 
     # ---------- التعليقات

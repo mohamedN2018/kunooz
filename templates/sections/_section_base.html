@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load ui ad_tags sections %}{% comment %}
+{% extends "base.html" %}{% load ui ad_tags sections seo_tags %}{% comment %}
 الهيكل الموحّد لصفحات القوائم: الأقسام الأربعة + الفئة + الكاتب + الوسم.
 السياق: section (courses|articles|grants|books|'')، title، posts (page_obj)، stats [{label,value,icon}]، active_filters، current_sort.
 الكتل: page_title، meta_description، pagehead، search_placeholder، filter_fields (حقول النموذج)، chips، featured،
@@ -7,6 +7,7 @@
 {% block title %}{% block page_title %}{{ title }}{% endblock %} — {{ url_media.site_name|default:"كنوز" }}{% endblock %}
 {% block meta_description %}{{ title }} على {{ url_media.site_name|default:"كنوز" }}: {{ url_media.site_description|default:"كورسات، مقالات، منح وتدريبات، كتب وملخصات" }}{% endblock %}
 {% block og_title %}{{ title }} — {{ url_media.site_name|default:"كنوز" }}{% endblock %}
+{% block extra_head %}{% collection_jsonld title posts %}{% endblock %}
 {% block scene %}{{ section|default:"ambient" }}{% endblock %}
 {% block page_entry %}{% vite_asset 'section' %}{% endblock %}
 
