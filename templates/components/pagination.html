@@ -1,0 +1,16 @@
+{% load ui %}{% if page_obj.has_other_pages %}
+<nav class="kz-pager mt-10" aria-label="التنقل بين الصفحات">
+    {% if page_obj.has_previous %}
+    <a href="{% qs page=page_obj.previous_page_number %}" rel="prev" aria-label="الصفحة السابقة">{% icon "chevron-right" %}</a>
+    {% endif %}
+    {% page_range page_obj as pages %}
+    {% for n in pages %}
+        {% if n is None %}<span class="is-gap" aria-hidden="true">…</span>
+        {% elif n == page_obj.number %}<span aria-current="page">{{ n }}</span>
+        {% else %}<a href="{% qs page=n %}" aria-label="الصفحة {{ n }}">{{ n }}</a>{% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}
+    <a href="{% qs page=page_obj.next_page_number %}" rel="next" aria-label="الصفحة التالية">{% icon "chevron-left" %}</a>
+    {% endif %}
+</nav>
+{% endif %}

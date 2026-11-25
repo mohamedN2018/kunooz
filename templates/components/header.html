@@ -1,0 +1,85 @@
+{% load static ui %}{% with page=request.resolver_match.url_name %}
+<header class="kz-header" data-noprint>
+    <div class="kz-container kz-header__inner">
+        <button type="button" class="kz-btn kz-btn-ghost kz-btn-icon lg:hidden" data-drawer-open aria-controls="kz-drawer" aria-expanded="false" aria-label="فتح القائمة">{% icon "menu" %}</button>
+
+        <a href="{% url 'home' %}" class="kz-logo" aria-label="{{ url_media.site_name|default:'كنوز' }} — الرئيسية">
+            {% if url_media.site_logo %}
+            <img src="{{ url_media.site_logo.url }}" alt="" height="40" style="height:2.5rem;width:auto">
+            {% else %}
+            <picture><source srcset="{% static 'images/logo-sm.webp' %}" type="image/webp"><img src="{% static 'images/logo-sm.png' %}" alt="" width="109" height="40" fetchpriority="high"></picture>
+            {% endif %}
+            <span class="sr-only">{{ url_media.site_name|default:'كنوز' }}</span>
+        </a>
+
+        <nav class="kz-nav" aria-label="التنقل الرئيسي">
+            <a href="{% url 'home' %}" {% if page == 'home' %}aria-current="page"{% endif %}>{% icon "home" %}الرئيسية</a>
+            <a href="{% url 'courses' %}" data-section="courses" {% if page == 'courses' %}aria-current="page"{% endif %}>{% icon "courses" %}الكورسات</a>
+            <a href="{% url 'articles' %}" data-section="articles" {% if page == 'articles' %}aria-current="page"{% endif %}>{% icon "articles" %}المقالات</a>
+            <a href="{% url 'grants' %}" data-section="grants" {% if page == 'grants' %}aria-current="page"{% endif %}>{% icon "grants" %}المنح والتدريبات</a>
+            <a href="{% url 'books' %}" data-section="books" {% if page == 'books' %}aria-current="page"{% endif %}>{% icon "books" %}الكتب والملخصات</a>
+        </nav>
+
+        <div class="kz-header__actions">
+            <button type="button" class="kz-btn kz-btn-ghost kz-btn-icon" data-search-open aria-label="بحث (Ctrl+K)" title="بحث (Ctrl+K)">{% icon "search" %}</button>
+            <button type="button" class="kz-btn kz-btn-ghost kz-btn-icon hidden sm:inline-flex" data-motion-toggle aria-pressed="false" aria-label="إيقاف الحركة" title="إيقاف الحركة">{% icon "motion" %}</button>
+            <button type="button" class="kz-btn kz-btn-ghost kz-btn-icon" data-theme-toggle aria-pressed="true" aria-label="تبديل الوضع الداكن/الفاتح" title="تبديل الوضع">
+                <span class="hidden dark:inline-flex">{% icon "sun" %}</span><span class="inline-flex dark:hidden">{% icon "moon" %}</span>
+            </button>
+
+            {% if user.is_authenticated %}
+            <div class="relative">
+                <button type="button" class="kz-btn kz-btn-secondary kz-btn-sm" data-pop-toggle="kz-user-menu" aria-expanded="false" aria-controls="kz-user-menu" aria-haspopup="true">
+                    <span class="grid place-items-center size-6 rounded-full bg-brand-solid text-[color:var(--kz-on-brand)] text-xs font-extrabold" aria-hidden="true">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+                    <span class="hidden sm:inline max-w-[8rem] truncate">{{ user.first_name|default:user.username }}</span>
+                    {% icon "chevron-down" %}
+                </button>
+                <div id="kz-user-menu" class="kz-pop" role="menu">
+                    <a href="{% url 'dashboard' %}" role="menuitem">{% icon "dashboard" %}لوحتي</a>
+                    <a href="{% url 'profile' %}" role="menuitem">{% icon "user" %}الملف الشخصي</a>
+                    <a href="{% url 'my_posts' %}" role="menuitem">{% icon "file-text" %}منشوراتي</a>
+                    {% if user.is_staff or user.profile.is_content_editor %}<a href="{% url 'create_post' %}" role="menuitem">{% icon "plus" %}منشور جديد</a>{% endif %}
+                    {% if user.is_staff or user.profile.is_content_editor %}<a href="{% url 'control_dashboard' %}" role="menuitem">{% icon "settings" %}لوحة الإدارة</a>{% endif %}
+                    {% if user.is_staff %}<a href="{% url 'analytics_dashboard' %}" role="menuitem">{% icon "chart" %}التحليلات</a>{% endif %}
+                    {% if user.is_staff %}<a href="{% url 'admin:index' %}" role="menuitem">{% icon "shield" %}لوحة Django</a>{% endif %}
+                    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" role="menuitem" class="text-danger">{% icon "logout" %}تسجيل الخروج</button></form>
+                </div>
+            </div>
+            {% else %}
+            <a href="{% url 'login' %}" class="kz-btn kz-btn-ghost kz-btn-sm hidden sm:inline-flex">{% icon "login" %}دخول</a>
+            <a href="{% url 'register' %}" class="kz-btn kz-btn-primary kz-btn-sm">{% icon "user-plus" %}<span>حساب جديد</span></a>
+            {% endif %}
+        </div>
+    </div>
+</header>
+
+{# قائمة الموبايل: inert عند الإغلاق فلا تظهر في ترتيب التنقل بالكيبورد #}
+<div id="kz-scrim" class="kz-scrim" aria-hidden="true" data-noprint></div>
+<aside id="kz-drawer" class="kz-drawer" inert aria-hidden="true" aria-label="القائمة" data-noprint>
+    <div class="flex items-center justify-between p-4 border-b border-line">
+        <span class="font-extrabold text-lg">{{ url_media.site_name|default:'كنوز' }}</span>
+        <button type="button" class="kz-btn kz-btn-ghost kz-btn-icon" data-drawer-close aria-label="إغلاق القائمة">{% icon "close" %}</button>
+    </div>
+    <nav class="p-3 flex flex-col gap-1" aria-label="القائمة">
+        <a class="kz-btn kz-btn-ghost justify-start" href="{% url 'home' %}">{% icon "home" %}الرئيسية</a>
+        <a class="kz-btn kz-btn-ghost justify-start" data-section="courses" href="{% url 'courses' %}"><span class="text-[color:var(--c-ink)]">{% icon "courses" %}</span>الكورسات</a>
+        <a class="kz-btn kz-btn-ghost justify-start" data-section="articles" href="{% url 'articles' %}"><span class="text-[color:var(--c-ink)]">{% icon "articles" %}</span>المقالات</a>
+        <a class="kz-btn kz-btn-ghost justify-start" data-section="grants" href="{% url 'grants' %}"><span class="text-[color:var(--c-ink)]">{% icon "grants" %}</span>المنح والتدريبات</a>
+        <a class="kz-btn kz-btn-ghost justify-start" data-section="books" href="{% url 'books' %}"><span class="text-[color:var(--c-ink)]">{% icon "books" %}</span>الكتب والملخصات</a>
+        <hr class="my-2 border-line">
+        {% if user.is_authenticated %}
+        <a class="kz-btn kz-btn-ghost justify-start" href="{% url 'dashboard' %}">{% icon "dashboard" %}لوحتي</a>
+        <a class="kz-btn kz-btn-ghost justify-start" href="{% url 'profile' %}">{% icon "user" %}الملف الشخصي</a>
+        {% if user.is_staff or user.profile.is_content_editor %}<a class="kz-btn kz-btn-ghost justify-start" href="{% url 'create_post' %}">{% icon "plus" %}منشور جديد</a>{% endif %}
+        {% if user.is_staff %}<a class="kz-btn kz-btn-ghost justify-start" href="{% url 'analytics_dashboard' %}">{% icon "chart" %}التحليلات</a>{% endif %}
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="kz-btn kz-btn-ghost justify-start w-full text-danger">{% icon "logout" %}تسجيل الخروج</button></form>
+        {% else %}
+        <a class="kz-btn kz-btn-secondary" href="{% url 'login' %}">{% icon "login" %}تسجيل الدخول</a>
+        <a class="kz-btn kz-btn-primary" href="{% url 'register' %}">{% icon "user-plus" %}إنشاء حساب</a>
+        {% endif %}
+        <div class="flex gap-2 mt-3 sm:hidden">
+            <button type="button" class="kz-btn kz-btn-secondary flex-1" data-motion-toggle aria-pressed="false">{% icon "motion" %}الحركة</button>
+        </div>
+    </nav>
+</aside>
+{% endwith %}

@@ -32,7 +32,9 @@ class LatestPostsFeed(Feed):
         return (site.site_description if site and site.site_description else 'منصة كنوز التعليمية')
 
     def items(self, section):
-        qs = Post.objects.live().select_related('category', 'author').order_by('-publish_date')
+        # prefetch للوسوم: item_categories تقرأ item.tags.all() لكل عنصر (كانت استعلاماً لكل منشور)
+        qs = (Post.objects.live().select_related('category', 'author')
+              .prefetch_related('tags').order_by('-publish_date'))
         if section:
             qs = qs.filter(category__category_type=section)
         return qs[:30]

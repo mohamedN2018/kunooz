@@ -1,8 +1,6 @@
 from django import template
 from django.utils import timezone
-from django.core.cache import cache
-from advertisements.models import Advertisement
-import random
+from django.utils.translation import gettext_lazy as _
 
 register = template.Library()
 
@@ -12,35 +10,6 @@ def ad_slot(context, code):
     """مكان إعلاني داخل الصفحة: {% load ad_tags %}{% ad_slot 'post_bottom' %}"""
     from advertisements.rendering import render_slot
     return render_slot(context, code)
-
-@register.inclusion_tag('advertisements/ad_display.html', takes_context=True)
-def show_ad(context, placement_code, count=1):
-    """
-    عرض إعلانات في مكان محدد
-    الاستخدام في القالب: {% show_ad 'header' %}
-    """
-    cache_key = f'ad_{placement_code}_{count}'
-    ads = cache.get(cache_key)
-    
-    if not ads:
-        ads = list(Advertisement.objects.filter(
-            placement__code=placement_code,
-            active=True,
-            start_date__lte=timezone.now(),
-            end_date__gte=timezone.now()
-        ).select_related('placement'))
-        
-        # ترتيب عشوائي للإعلانات
-        if ads:
-            ads = random.sample(ads, min(count, len(ads)))
-            cache.set(cache_key, ads, 60)  # كاش لمدة دقيقة
-    
-    request = context.get('request')
-    return {
-        'ads': ads,
-        'request': request,
-        'count': count
-    }
 
 @register.filter
 def calculate_ctr(ad):
@@ -53,7 +22,7 @@ def calculate_ctr(ad):
 def days_remaining(ad):
     """حساب الأيام المتبقية للإعلان"""
     if ad.end_date:
-        remaining = (ad.end_date.date() - timezone.now().date()).days
+        remaining = (timezone.localtime(ad.end_date).date() - timezone.localdate()).days
         return max(0, remaining)
     return 0
 

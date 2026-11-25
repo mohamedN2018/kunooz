@@ -14,6 +14,7 @@ import ipaddress
 import re
 from datetime import datetime, timezone as dt_timezone
 from urllib.parse import urlparse
+from core.requestinfo import is_prefetch
 from .models import VisitorSession, PageView, Country, RealTimeVisitor
 
 logger = logging.getLogger(__name__)
@@ -185,6 +186,9 @@ class AdvancedAnalyticsMiddleware:
         ]
 
         if any(request.path.startswith(path) for path in skip_paths):
+            return True
+        # الجلب المسبق (Speculation Rules / prefetch) ليس زيارة: المتصفح قد لا يعرض الصفحة أصلاً
+        if is_prefetch(request):
             return True
         # طلبات AJAX/fetch لا تُحسب زيارات
         return request.headers.get('X-Requested-With') == 'XMLHttpRequest'
@@ -366,21 +370,27 @@ class AdvancedAnalyticsMiddleware:
         
         # حساب الوقت المنقضي في الصفحة السابقة
         self.update_previous_page_time(visitor_session)
-        
-        # تسجيل مشاهدة الصفحة الجديدة
+
+        # عدد المشاهدات السابقة في هذه الجلسة (قبل تسجيل الحالية)
+        previous_views = PageView.objects.filter(session=visitor_session).count()
+
+        # تسجيل مشاهدة الصفحة الجديدة. الارتداد = جلسة بمشاهدة واحدة فقط:
+        # الصفحة الأولى ارتداد مبدئياً، ويُلغى عندما تصل المشاهدة الثانية (انظر أدناه)
         PageView.objects.create(
             session=visitor_session,
             url=request.build_absolute_uri()[:200],
             title=(self.get_page_title(request) or request.path)[:500],
             time_spent=timedelta(0),  # سيتم تحديثه لاحقاً
             scroll_depth=0,
-            is_bounce=False
+            is_bounce=(previous_views == 0)
         )
-        
+
         # زيادة عدد صفحات الجلسة (الجلسة الجديدة تبدأ بـ page_count=1 فلا نزيد أول صفحة)
-        if visitor_session.pageviews.count() > 1:
+        if previous_views >= 1:
             VisitorSession.objects.filter(pk=visitor_session.pk).update(page_count=models.F('page_count') + 1)
             visitor_session.page_count += 1
+            # وصلت مشاهدة ثانية: لم تعد الجلسة ارتداداً (كان الكود القديم يعكس هذا المنطق)
+            PageView.objects.filter(session=visitor_session, is_bounce=True).update(is_bounce=False)
         now = timezone.now()
         VisitorSession.objects.filter(pk=visitor_session.pk).update(
             total_time_spent=now - visitor_session.start_time,
@@ -403,14 +413,9 @@ class AdvancedAnalyticsMiddleware:
             # حساب الوقت المنقضي
             time_spent = timezone.now() - last_pageview.timestamp
             
-            # تحديث وقت الصفحة
+            # تحديث وقت الصفحة (علم الارتداد لا يُمس هنا: يُحدَّد في track_page_view عند وصول المشاهدة الثانية)
             last_pageview.time_spent = time_spent
-            
-            # تحديد إذا كانت الصفحة ارتداد (مشاهدة صفحة واحدة فقط)
-            if visitor_session.page_count == 1:
-                last_pageview.is_bounce = True
-            
-            last_pageview.save()
+            last_pageview.save(update_fields=['time_spent'])
     
     def update_realtime_visitor(self, visitor_session, request):
         """تحديث بيانات الزائر الفوري"""

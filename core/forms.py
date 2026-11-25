@@ -21,92 +21,59 @@ def check_image_size(upload):
 
 
 # ======== وظيفة مساعدة للتنسيق التلقائي ========
-def apply_field_styling(field, field_type, label=None):
-    """تطبيق تنسيق تلقائي على حقل مع دعم Dark Mode"""
-    if not field.widget.attrs:
-        field.widget.attrs = {}
-    
-    # إضافة class عام مع دعم Dark Mode
-    base_classes = 'w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200'
-    dark_classes = ' dark:bg-gray-800 dark:text-white dark:border-gray-600 dark:focus:ring-blue-400 dark:focus:border-blue-400'
-    
-    if 'class' not in field.widget.attrs:
-        field.widget.attrs['class'] = base_classes + dark_classes
+# كلاسات دلالية (kz-input/kz-select/kz-textarea/kz-check) معرّفة في frontend/src/styles/app.css —
+# بدل حقن كلاسات Tailwind من Python، فيتغير المظهر من CSS فقط ويدعم الثيمين تلقائياً.
+AUTOCOMPLETE = {
+    'username': 'username', 'password': 'current-password', 'old_password': 'current-password',
+    'password1': 'new-password', 'password2': 'new-password', 'new_password1': 'new-password',
+    'new_password2': 'new-password', 'email': 'email', 'first_name': 'given-name', 'last_name': 'family-name',
+    'phone': 'tel', 'full_name': 'name', 'name': 'name',
+}
+
+
+def apply_field_styling(field, field_type, label=None, name=None):
+    """يضيف الكلاس الدلالي المناسب لنوع الـ widget + خصائص مفيدة (maxlength/rows/autocomplete)."""
+    widget = field.widget
+    attrs = widget.attrs
+    if isinstance(widget, forms.CheckboxInput):
+        kz = 'kz-check'
+    elif isinstance(widget, (forms.RadioSelect, forms.CheckboxSelectMultiple)):
+        kz = ''
+    elif isinstance(widget, forms.Select):  # يشمل SelectMultiple
+        kz = 'kz-select'
+    elif isinstance(widget, forms.Textarea):
+        kz = 'kz-textarea'
     else:
-        if 'w-full' not in field.widget.attrs['class']:
-            field.widget.attrs['class'] = base_classes + ' ' + field.widget.attrs['class'] + dark_classes
-    
-    # حسب نوع الحقل
-    if field_type in ['CharField', 'EmailField', 'URLField', 'SlugField']:
-        if hasattr(field, 'max_length') and field.max_length:
-            field.widget.attrs['maxlength'] = str(field.max_length)
-    
-    elif field_type == 'TextField':
-        if not field.widget.attrs.get('rows'):
-            field.widget.attrs['rows'] = 4
-        field.widget.attrs['class'] += ' resize-y'
-    
+        kz = 'kz-input'
+    existing = ' '.join(c for c in attrs.get('class', '').split() if not c.startswith(('w-', 'px-', 'py-', 'border', 'rounded', 'focus:', 'dark:', 'transition', 'form-')))
+    attrs['class'] = (kz + ' ' + existing).strip()
+
+    if field_type in ('CharField', 'EmailField', 'URLField', 'SlugField') and getattr(field, 'max_length', None):
+        attrs.setdefault('maxlength', str(field.max_length))
+    if isinstance(widget, forms.Textarea):
+        attrs.setdefault('rows', 4)
     elif field_type == 'IntegerField':
-        field.widget.attrs['type'] = 'number'
-    
+        attrs['type'] = 'number'
     elif field_type == 'DateField':
-        field.widget.attrs['type'] = 'date'
-    
+        attrs['type'] = 'date'
     elif field_type == 'DateTimeField':
-        field.widget.attrs['type'] = 'datetime-local'
-    
-    elif field_type == 'BooleanField':
-        field.widget.attrs['class'] = 'form-check-input dark:bg-gray-700'
-    
-    elif field_type == 'ChoiceField':
-        field.widget.attrs['class'] += ' cursor-pointer'
-    
+        attrs['type'] = 'datetime-local'
+    if name in AUTOCOMPLETE and 'autocomplete' not in attrs:
+        attrs['autocomplete'] = AUTOCOMPLETE[name]
     return field
 
 
 def auto_style_form(form_class):
-    """ديكوراتور لتطبيق التنسيق التلقائي"""
+    """ديكوراتور لتطبيق التنسيق التلقائي (يشمل حقول كلمة المرور أيضاً)."""
     class AutoStyledForm(form_class):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
             for field_name, field in self.fields.items():
-                if field_name not in ['password', 'password1', 'password2', 'old_password']:
-                    field_type = type(field).__name__
-                    label = field.label or field_name.replace('_', ' ').title()
-                    field = apply_field_styling(field, field_type, label)
-    
+                field_type = type(field).__name__
+                label = field.label or field_name.replace('_', ' ').title()
+                apply_field_styling(field, field_type, label, field_name)
+
     return AutoStyledForm
-
-
-# ======== فئة أساسية لجميع الفورمس ========
-class StyledForm(forms.Form):
-    """فئة أساسية مع تنسيق تلقائي"""
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.style_all_fields()
-    
-    def style_all_fields(self):
-        """تطبيق التنسيق على جميع الحقول"""
-        for field_name, field in self.fields.items():
-            if field_name not in ['password', 'password1', 'password2', 'old_password']:
-                field_type = type(field).__name__
-                label = field.label or field_name.replace('_', ' ').title()
-                field = apply_field_styling(field, field_type, label)
-
-
-class StyledModelForm(forms.ModelForm):
-    """فئة أساسية ModelForm مع تنسيق تلقائي"""
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.style_all_fields()
-    
-    def style_all_fields(self):
-        """تطبيق التنسيق على جميع الحقول"""
-        for field_name, field in self.fields.items():
-            if field_name not in ['password', 'password1', 'password2', 'old_password']:
-                field_type = type(field).__name__
-                label = field.label or field_name.replace('_', ' ').title()
-                field = apply_field_styling(field, field_type, label)
 
 
 # ======== فورمس المصادقة ========
@@ -151,12 +118,6 @@ class CustomPasswordResetForm(PasswordResetForm):
 
 
 @auto_style_form
-class CustomSetPasswordForm(SetPasswordForm):
-    new_password1 = forms.CharField(label='كلمة المرور الجديدة', widget=forms.PasswordInput())
-    new_password2 = forms.CharField(label='تأكيد كلمة المرور', widget=forms.PasswordInput())
-
-
-@auto_style_form
 class ChangePasswordForm(PasswordChangeForm):
     old_password = forms.CharField(label='كلمة المرور الحالية', widget=forms.PasswordInput())
     new_password1 = forms.CharField(label='كلمة المرور الجديدة', widget=forms.PasswordInput())
@@ -175,7 +136,7 @@ class UserProfileForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['profile_image'].widget.attrs.update({'class': 'form-control-file'})
+        self.fields['profile_image'].widget.attrs.update({'class': 'kz-input', 'accept': 'image/*'})
         self.fields['birth_date'].widget.attrs.update({'type': 'date'})
 
 
@@ -188,13 +149,7 @@ class UserRoleForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field_name in self.fields:
-            self.fields[field_name].widget.attrs.update({'class': 'form-check-input'})
-
-
-class UserUpdateForm(forms.ModelForm):
-    class Meta:
-        model = User
-        fields = ['first_name', 'last_name', 'email']
+            self.fields[field_name].widget.attrs.update({'class': 'kz-check'})
 
 
 # ======== فورم المنشورات ========
@@ -266,7 +221,7 @@ class PostForm(forms.ModelForm):
         for field_name, field in self.fields.items():
             field_type = type(field).__name__
             label = field.label or field_name.replace('_', ' ').title()
-            field = apply_field_styling(field, field_type, label)
+            field = apply_field_styling(field, field_type, label, field_name)
         
         # إعدادات خاصة
         if not self['category'].value():
@@ -334,7 +289,7 @@ class SiteSettingsForm(forms.ModelForm):
         for field_name, field in self.fields.items():
             field_type = type(field).__name__
             label = field.label or field_name.replace('_', ' ').title()
-            field = apply_field_styling(field, field_type, label)
+            field = apply_field_styling(field, field_type, label, field_name)
 
 
 # ======== نموذج التواصل ========
@@ -352,4 +307,4 @@ class ContactForm(forms.Form):
         for name, field in self.fields.items():
             if name == 'website':
                 continue
-            apply_field_styling(field, 'TextField' if name == 'message' else field.__class__.__name__)
+            apply_field_styling(field, 'TextField' if name == 'message' else field.__class__.__name__, None, name)

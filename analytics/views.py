@@ -6,8 +6,11 @@ from django.views.decorators.http import require_http_methods
 from django.db.models import (
     Count, Sum, Avg, Min, Max, Q, F, 
     DurationField, ExpressionWrapper, 
-    Case, When, FloatField, Value
+    Case, When, FloatField, Value,
+    IntegerField, OuterRef, Subquery
 )
+from django.db.models.functions import Coalesce
+from django.core.cache import cache
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.admin.views.decorators import staff_member_required
 from django.shortcuts import get_object_or_404, redirect
@@ -34,10 +37,22 @@ import pytz
 from collections import defaultdict
 
 # ===== دوال مساعدة =====
+def sessions_with_pageviews():
+    """
+    الجلسات مع عدد مشاهداتها pv_count كـ subquery (بدون JOIN).
+    كان الجمع Count('id') مع Count('pageviews') عبر JOIN يجعل "الجلسات" تساوي عدد المشاهدات،
+    ويُرجّح المتوسطات (مدة الجلسة/الارتداد) بعدد صفحات كل جلسة. الـ subquery يُبقي صفاً واحداً لكل جلسة.
+    """
+    views = (PageView.objects.filter(session=OuterRef('pk')).order_by()
+             .values('session').annotate(c=Count('pk')).values('c'))
+    return VisitorSession.objects.annotate(
+        pv_count=Coalesce(Subquery(views, output_field=IntegerField()), 0))
+
+
 def calculate_bounce_rate():
-    """حساب معدل الارتداد"""
+    """حساب معدل الارتداد (جلسة بمشاهدة واحدة فقط = ارتداد؛ نفس تعريف لوحة حركة الزوار)"""
     total_sessions = VisitorSession.objects.count()
-    bounce_sessions = VisitorSession.objects.filter(page_count=1).count()
+    bounce_sessions = VisitorSession.objects.filter(page_count__lte=1).count()
     
     return (bounce_sessions / total_sessions * 100) if total_sessions > 0 else 0
 
@@ -63,12 +78,12 @@ def calculate_start_date(period):
 
 def get_monthly_analytics():
     monthly = (
-        VisitorSession.objects
+        sessions_with_pageviews()
         .annotate(
             year=Extract('start_time', 'year'),
             month=Extract('start_time', 'month'),
             is_bounce=Case(
-                When(page_count=1, then=1),
+                When(page_count__lte=1, then=1),
                 default=0,
                 output_field=FloatField()
             )
@@ -76,9 +91,9 @@ def get_monthly_analytics():
         .values('year', 'month')
         .annotate(
             sessions=Count('id'),
-            pageviews=Count('pageviews'),
+            pageviews=Sum('pv_count'),
             avg_duration=Avg('total_time_spent'),
-            bounce_rate=Avg('is_bounce')  # ✅ هنا الصح
+            bounce_rate=Avg('is_bounce')
         )
         .order_by('-year', '-month')[:12]
     )
@@ -228,13 +243,13 @@ def get_country_coordinates(country_code, coord_type='lat'):
 def get_hourly_analytics(start_date):
     """تحليل بيانات الساعات"""
     start_date = _aware(start_date)
-    hourly = VisitorSession.objects.filter(
+    hourly = sessions_with_pageviews().filter(
         start_time__gte=start_date
     ).annotate(
         hour=Extract('start_time', 'hour')
     ).values('hour').annotate(
         sessions=Count('id'),
-        pageviews=Count('pageviews'),
+        pageviews=Sum('pv_count'),
         avg_duration=Avg('total_time_spent')
     ).order_by('hour')
     
@@ -252,7 +267,7 @@ def get_hourly_analytics(start_date):
             'hour': hour,
             'hour_display': f'{hour:02d}:00',
             'sessions': data['sessions'],
-            'pageviews': data['pageviews'],
+            'pageviews': data['pageviews'] or 0,
             'avg_duration': str(data['avg_duration'] or timedelta(0)),
         })
     
@@ -262,13 +277,13 @@ def get_hourly_analytics(start_date):
 def get_daily_analytics(start_date):
     """تحليل بيانات الأيام"""
     start_date = _aware(start_date)
-    daily = VisitorSession.objects.filter(
+    daily = sessions_with_pageviews().filter(
         start_time__gte=start_date
     ).annotate(
         date=TruncDate('start_time')
     ).values('date').annotate(
         sessions=Count('id'),
-        pageviews=Count('pageviews'),
+        pageviews=Sum('pv_count'),
         avg_duration=Avg('total_time_spent'),
         unique_visitors=Count('ip_address', distinct=True)
     ).order_by('date')
@@ -281,13 +296,13 @@ def get_weekday_analytics(start_date):
     start_date = _aware(start_date)
     weekdays_arabic = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
     
-    weekday = VisitorSession.objects.filter(
+    weekday = sessions_with_pageviews().filter(
         start_time__gte=start_date
     ).annotate(
         weekday=Extract('start_time', 'week_day') - 1  # تعديل ليتوافق مع Python (0=Sunday)
     ).values('weekday').annotate(
         sessions=Count('id'),
-        pageviews=Count('pageviews'),
+        pageviews=Sum('pv_count'),
         avg_duration=Avg('total_time_spent')
     ).order_by('weekday')
     
@@ -304,7 +319,7 @@ def get_weekday_analytics(start_date):
             'day': day,
             'day_name': weekdays_arabic[day],
             'sessions': data['sessions'],
-            'pageviews': data['pageviews'],
+            'pageviews': data['pageviews'] or 0,
             'avg_duration': str(data['avg_duration'] or timedelta(0)),
         })
     
@@ -372,7 +387,7 @@ def get_realtime_visitors():
             'city': session.city,
             'device': session.device_type,
             'browser': session.browser,
-            'is_new': (timezone.now() - session.start_time).seconds < 60,  # أقل من دقيقة
+            'is_new': (timezone.now() - session.start_time).total_seconds() < 60,  # أقل من دقيقة (total_seconds: .seconds يتجاهل الأيام)
             'last_activity': rv.last_activity,
         })
     
@@ -688,7 +703,7 @@ def device_analytics(request):
         count=Count('id'),
         avg_time=Avg('total_time_spent'),
         bounce_rate=Avg(Case(
-            When(page_count=1, then=1),
+            When(page_count__lte=1, then=1),
             default=0,
             output_field=FloatField()
         ))
@@ -730,7 +745,7 @@ def session_details(request, session_id):
         'duration': str(session.duration),
         'page_count': session.page_count,
         'avg_time_per_page': str(session.duration / session.page_count) if session.page_count > 0 else '0',
-        'is_bounce': session.page_count == 1,
+        'is_bounce': session.page_count <= 1,
     }
     
     context = {
@@ -861,11 +876,25 @@ def visitors_log(request):
     })
 
 
+LIVE_JSON_CACHE_SECONDS = 10
+
+
 @staff_member_required
 def live_json(request):
-    """للتحديث التلقائي في اللوحة كل 15 ثانية."""
-    traffic.close_stale_sessions()
-    online = [traffic._visitor_row(s) for s in traffic.online_now()[:50]]
-    today = traffic.traffic_report('today')['kpis']
-    return JsonResponse({'online': online, 'online_count': len(online), 'today': today,
-                         'updated': timezone.localtime().strftime('%H:%M:%S')})
+    """
+    للتحديث التلقائي في اللوحة كل 15 ثانية.
+    كان كل تبويب مفتوح يشغّل traffic_report كاملاً (عشرات الاستعلامات) في كل نداء؛
+    الآن تُخزَّن النتيجة 10 ثوانٍ لكل نطاق زمني فتتشاركها كل التبويبات.
+    المفتاح 'today' يحمل مؤشرات النطاق المطلوب (الافتراضي اليوم) للتوافق مع الواجهة الحالية.
+    """
+    range_key, _start, _end = traffic.resolve_range(request.GET.get('range', 'today'))
+    cache_key = f'analytics:live_json:{range_key}'
+    payload = cache.get(cache_key)
+    if payload is None:
+        traffic.close_stale_sessions()
+        online = [traffic._visitor_row(s) for s in traffic.online_now()[:50]]
+        kpis = traffic.traffic_report(range_key)['kpis']
+        payload = {'online': online, 'online_count': len(online), 'today': kpis, 'range': range_key,
+                   'updated': timezone.localtime().strftime('%H:%M:%S')}
+        cache.set(cache_key, payload, LIVE_JSON_CACHE_SECONDS)
+    return JsonResponse(payload)

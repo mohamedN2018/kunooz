@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% load ui %}
+{% comment %}هيكل صفحات الحساب: بطاقة زجاجية في الوسط فوق مشهد هادئ. الكتل: auth_icon، auth_title، auth_lead، auth_body، auth_footer.{% endcomment %}
+{% block scene %}auth{% endblock %}
+{% block meta %}<meta name="robots" content="noindex, follow">{% endblock %}
+{% block ad_header %}{% endblock %}{% block ad_footer %}{% endblock %}
+{% block page_entry %}{% vite_asset 'auth' %}{% endblock %}
+{% block content %}
+<div class="kz-container min-h-[75dvh] grid place-items-center py-12">
+    <div class="w-full max-w-md kz-glass rounded-3xl p-6 md:p-8 shadow-lift" data-reveal="scale">
+        <div class="text-center mb-6">
+            <span class="grid place-items-center size-14 mx-auto rounded-2xl text-white mb-4" style="background:var(--kz-grad)">{% block auth_icon %}{% icon "graduation" %}{% endblock %}</span>
+            <h1 class="text-2xl font-extrabold">{% block auth_title %}{% endblock %}</h1>
+            <p class="text-muted mt-1">{% block auth_lead %}{% endblock %}</p>
+        </div>
+        {% block auth_body %}{% endblock %}
+        {% block auth_footer %}{% endblock %}
+    </div>
+</div>
+{% endblock %}

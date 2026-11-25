@@ -1,0 +1,7 @@
+{% load ui %}{% comment %}حالة فارغة. المعاملات: title، text، icon (افتراضي inbox)، cta_url + cta_label (اختياري).{% endcomment %}
+<div class="kz-card kz-empty" role="status">
+    {% icon icon|default:"inbox" %}
+    <h2 class="text-xl text-ink mb-2">{{ title }}</h2>
+    {% if text %}<p class="max-w-md mx-auto">{{ text }}</p>{% endif %}
+    {% if cta_url %}<a href="{{ cta_url }}" class="kz-btn kz-btn-primary mt-5">{{ cta_label }}</a>{% endif %}
+</div>

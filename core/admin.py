@@ -33,6 +33,7 @@ class PostAdmin(admin.ModelAdmin):
         'views',
     )
     list_filter = ('status', 'category', 'tags', 'publish_date', 'created_at')
+    list_select_related = ('category', 'author')  # عمودا الفئة والمؤلف بدون استعلام لكل صف
     filter_horizontal = ('tags',)
     search_fields = ('title', 'content', 'excerpt')
     prepopulated_fields = {'slug': ('title',)}
@@ -105,7 +106,7 @@ class PostAdmin(admin.ModelAdmin):
     def get_featured_image_preview(self, obj):
         if obj.featured_image:
             return format_html(
-                f'<img src="{obj.featured_image.url}" style="max-width: 300px; max-height: 200px;" />'
+                '<img src="{}" style="max-width: 300px; max-height: 200px;" />', obj.featured_image.url
             )
         return _('لا توجد صورة رئيسية')
     get_featured_image_preview.short_description = _('معاينة الصورة الرئيسية')
@@ -113,7 +114,7 @@ class PostAdmin(admin.ModelAdmin):
     def get_thumbnail_preview(self, obj):
         if obj.thumbnail:
             return format_html(
-                f'<img src="{obj.thumbnail.url}" style="max-width: 200px; max-height: 150px;" />'
+                '<img src="{}" style="max-width: 200px; max-height: 150px;" />', obj.thumbnail.url
             )
         return _('لا توجد صورة مصغرة')
     get_thumbnail_preview.short_description = _('معاينة الصورة المصغرة')
@@ -121,10 +122,9 @@ class PostAdmin(admin.ModelAdmin):
     actions = ['make_published', 'make_draft', 'duplicate_post']
     
     def make_published(self, request, queryset):
-        updated = queryset.update(
-            status=Post.Status.PUBLISHED,
-            publish_date=timezone.now()
-        )
+        # تاريخ النشر يُعيَّن فقط للمنشورات التي بلا تاريخ؛ المنشور المجدول يحتفظ بموعده (كان يُستبدل بالآن)
+        queryset.filter(publish_date__isnull=True).update(publish_date=timezone.now())
+        updated = queryset.update(status=Post.Status.PUBLISHED)
         self.message_user(request, f'تم نشر {updated} منشور')
     make_published.short_description = _('نشر المنشورات المحددة')
     
@@ -182,7 +182,8 @@ class CategoryAdmin(admin.ModelAdmin):
 
     def get_icon(self, obj):
         if obj.icon:
-            return format_html('<i class="{}"></i> {}'.format(obj.icon, obj.icon))
+            # format_html يهرّب القيم؛ كان .format() يُدخل الأيقونة في HTML بدون escaping قبل format_html
+            return format_html('<i class="{}"></i> {}', obj.icon, obj.icon)
         return '-'
     get_icon.short_description = _('الأيقونة')
 

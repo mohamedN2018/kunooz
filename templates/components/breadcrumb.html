@@ -1,0 +1,9 @@
+{% load ui %}{% comment %}مسار التنقل. المعاملات: parent_label، parent_url، current (نص الصفحة الحالية).{% endcomment %}
+<nav aria-label="مسار التنقل" class="text-sm text-muted">
+    <ol class="flex flex-wrap items-center gap-1.5">
+        <li><a href="{% url 'home' %}" class="hover:text-brand">الرئيسية</a></li>
+        {% if parent_url %}<li aria-hidden="true">{% icon "chevron-left" %}</li><li><a href="{{ parent_url }}" class="hover:text-brand">{{ parent_label }}</a></li>{% endif %}
+        <li aria-hidden="true">{% icon "chevron-left" %}</li>
+        <li aria-current="page" class="text-ink-2 truncate max-w-[16rem]">{{ current }}</li>
+    </ol>
+</nav>

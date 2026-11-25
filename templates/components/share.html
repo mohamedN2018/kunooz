@@ -1,0 +1,10 @@
+{% load ui %}{% comment %}أزرار مشاركة بنصوص مقروءة. المعاملات: url (مطلق)، title.{% endcomment %}
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="مشاركة">
+    <span class="text-sm text-muted">شارك:</span>
+    <a class="kz-btn kz-btn-secondary kz-btn-icon" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text={{ title|urlencode }}%20{{ url|urlencode }}" aria-label="مشاركة عبر واتساب">{% icon "whatsapp" %}</a>
+    <a class="kz-btn kz-btn-secondary kz-btn-icon" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u={{ url|urlencode }}" aria-label="مشاركة على فيسبوك">{% icon "facebook" %}</a>
+    <a class="kz-btn kz-btn-secondary kz-btn-icon" target="_blank" rel="noopener noreferrer" href="https://twitter.com/intent/tweet?url={{ url|urlencode }}&text={{ title|urlencode }}" aria-label="مشاركة على X">{% icon "x" %}</a>
+    <a class="kz-btn kz-btn-secondary kz-btn-icon" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url={{ url|urlencode }}&text={{ title|urlencode }}" aria-label="مشاركة على تيليجرام">{% icon "telegram" %}</a>
+    <button type="button" class="kz-btn kz-btn-secondary kz-btn-icon" data-copy="{{ url }}" aria-label="نسخ الرابط">{% icon "copy" %}</button>
+    <button type="button" class="kz-btn kz-btn-secondary kz-btn-icon" data-share data-title="{{ title }}" data-url="{{ url }}" aria-label="مشاركة">{% icon "share" %}</button>
+</div>

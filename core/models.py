@@ -1,5 +1,7 @@
 from django.db import models
+from django.db.models.functions import Coalesce
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.html import strip_tags
@@ -8,7 +10,7 @@ from django.urls import reverse
 from django.conf import settings
 from PIL import Image
 import os
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, post_delete
 from django.dispatch import receiver
 import datetime
 import re
@@ -125,6 +127,21 @@ class Tag(models.Model):
         return reverse("tag_posts", kwargs={"slug": self.slug})
 
 
+def live_post_q(prefix=''):
+    """
+    شرط "المنشور الظاهر للزوار" كـ Q قابل للاستخدام داخل filter= في التجميعات (Count/Sum).
+    prefix مثل 'posts__' عند الاستعلام من جهة Category/Tag/User.
+    """
+    return (models.Q(**{f'{prefix}status': 'published'}) &
+            (models.Q(**{f'{prefix}publish_date__isnull': True}) |
+             models.Q(**{f'{prefix}publish_date__lte': timezone.now()})))
+
+
+def live_post_count(prefix='posts__'):
+    """تجميع عدد المنشورات الظاهرة فقط (بدون المسودات/المجدولة/الخاصة) لاستخدامه في annotate(post_count=...)."""
+    return models.Count('posts', filter=live_post_q(prefix), distinct=True)
+
+
 class PostQuerySet(models.QuerySet):
     def live(self):
         """
@@ -134,6 +151,34 @@ class PostQuerySet(models.QuerySet):
         return self.filter(status=Post.Status.PUBLISHED).filter(
             models.Q(publish_date__isnull=True) | models.Q(publish_date__lte=timezone.now())
         )
+
+    def with_comment_count(self):
+        """
+        يضيف approved_comments_count = عدد التعليقات المعتمدة فقط.
+        subquery وليس Count عبر JOIN: لا يضاعف الصفوف مع join الوسوم ولا يُجبر GROUP BY على أعمدة المحتوى الكبيرة.
+        """
+        if 'approved_comments_count' in self.query.annotations:
+            return self  # مضاف مسبقاً (مثلاً للترتيب بالأكثر تعليقاً)
+        approved = (Comment.objects.filter(post=models.OuterRef('pk'), is_approved=True).order_by()
+                    .values('post').annotate(c=models.Count('pk')).values('c'))
+        return self.annotate(approved_comments_count=Coalesce(
+            models.Subquery(approved, output_field=models.IntegerField()), 0))
+
+    def with_card_data(self, legacy_comments=True):
+        """
+        كل ما تحتاجه بطاقة المنشور في القوائم دفعة واحدة (بلا N+1):
+        الفئة والكاتب وملفه والوسوم وعدد التعليقات المعتمدة (approved_comments_count و comments_total).
+
+        legacy_comments: القوالب الحالية تقرأ post.comments.count (استعلام لكل بطاقة، ويعدّ غير المعتمدة أيضاً).
+        مع True نجلب التعليقات المعتمدة (id فقط) في استعلام واحد prefetch فيصير post.comments.count بلا استعلام
+        ويعدّ المعتمدة فقط. بعد انتقال القوالب إلى post.approved_comments_count مرّر False لحذف هذا الاستعلام.
+        """
+        qs = (self.select_related('category', 'author', 'author__profile')
+              .prefetch_related('tags').with_comment_count())
+        if legacy_comments:
+            qs = qs.prefetch_related(models.Prefetch(
+                'comments', queryset=Comment.objects.filter(is_approved=True).only('id', 'post_id').order_by()))
+        return qs
 
 
 class Post(models.Model):
@@ -190,9 +235,43 @@ class Post(models.Model):
         verbose_name = 'منشور'
         verbose_name_plural = 'المنشورات'
         ordering = ['-publish_date', '-created_at']
+        indexes = [
+            # كل قوائم الزوار: status='published' + publish_date <= الآن + ترتيب بتاريخ النشر
+            models.Index(fields=['status', 'publish_date'], name='post_status_pubdate_idx'),
+            # الترتيب بالأكثر مشاهدة (المميزة/الشائعة)
+            models.Index(fields=['-views'], name='post_views_desc_idx'),
+        ]
 
     def __str__(self):
         return self.title
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # أسماء ملفات الصور كما جاءت من قاعدة البيانات، لنعرف عند الحفظ إن تغيّرت (فنعيد توليد المصغرة).
+        # __dict__ وليس getattr: الوصول إلى حقل مؤجَّل (defer/only) كان سيُشغّل استعلاماً إضافياً.
+        self._initial_images = {name: self._raw_image_name(name) for name in ('featured_image', 'image')}
+
+    def _raw_image_name(self, field_name):
+        value = self.__dict__.get(field_name)
+        if value is None:
+            return None  # حقل مؤجَّل: لا نعرف قيمته الأصلية
+        return getattr(value, 'name', value) or ''
+
+    def _images_changed(self, update_fields=None):
+        """هل تغيّرت الصورة الرئيسية/القديمة منذ التحميل (أو رُفع ملف جديد)؟"""
+        deferred = self.get_deferred_fields()
+        for name in ('featured_image', 'image'):
+            if (update_fields is not None and name not in update_fields) or name in deferred:
+                continue
+            current = getattr(self, name)
+            if not current._committed:
+                return True  # ملف جديد لم يُحفظ بعد
+            initial = self._initial_images.get(name)
+            if initial is None:
+                continue  # كان الحقل مؤجَّلاً ولم نعرف قيمته الأصلية
+            if (current.name or '') != initial:
+                return True
+        return False
 
     def save(self, *args, **kwargs):
         # إنشاء slug تلقائياً إذا لم يكن موجوداً
@@ -214,30 +293,65 @@ class Post(models.Model):
         if self.status == self.Status.PUBLISHED and not self.publish_date:
             self.publish_date = timezone.now()
         
+        # يجب حسابه قبل الحفظ: بعد الحفظ يصبح الملف "committed" ويضيع الفرق
+        images_changed = self._images_changed(kwargs.get('update_fields'))
+
         super().save(*args, **kwargs)
-        
-        # إنشاء thumbnail تلقائياً إذا كانت featured_image موجودة
-        if self.featured_image and not self.thumbnail:
+
+        # المصغرة تُولَّد عند غيابها، وتُعاد توليدها عند تغيير الصورة (كانت تبقى مصغرة الصورة القديمة)
+        main_image = self.featured_image or self.image
+        if main_image and (images_changed or not self.thumbnail):
             self.create_thumbnail()
+        elif images_changed and not main_image and self.thumbnail:
+            # حُذفت الصورة الرئيسية: لا نُبقي مصغرتها القديمة
+            Post.objects.filter(pk=self.pk).update(thumbnail='')
+            self.thumbnail = ''
+        self._initial_images = {name: self._raw_image_name(name) for name in ('featured_image', 'image')}
+
+    @staticmethod
+    def _thumbnail_name_for(source_name):
+        """
+        اسم المصغرة النسبي من اسم الصورة الأصلية: posts/featured/2025/01/a.png -> posts/thumbnails/2025/01/a.png.
+        يُستبدل أول مجلد 'posts/featured/' فقط (كان .replace يغيّر كل ظهور لكلمة featured في المسار كاملاً).
+        """
+        source_name = (source_name or '').replace('\\', '/')
+        prefix = 'posts/featured/'
+        if source_name.startswith(prefix):
+            return 'posts/thumbnails/' + source_name[len(prefix):]
+        return 'posts/thumbnails/' + os.path.basename(source_name)
 
     def create_thumbnail(self):
-        """إنشاء صورة مصغرة من الصورة الرئيسية"""
-        if not self.featured_image:
+        """إنشاء صورة مصغرة من الصورة الرئيسية (أو القديمة إن لم توجد رئيسية)"""
+        source = self.featured_image or self.image
+        if not source:
             return
-        
+
         try:
-            image = Image.open(self.featured_image.path)
-            image.thumbnail((400, 300), Image.Resampling.LANCZOS)
-            
-            thumb_path = self.featured_image.path.replace("featured", "thumbnails")
+            thumb_name = self._thumbnail_name_for(source.name)
+            thumb_path = os.path.join(settings.MEDIA_ROOT, *thumb_name.split('/'))
             os.makedirs(os.path.dirname(thumb_path), exist_ok=True)
-            image.save(thumb_path)
-            
-            # os.path.relpath يعمل على Windows و Linux (split("media/") كان يفشل مع \ في Windows)
-            self.thumbnail.name = os.path.relpath(thumb_path, settings.MEDIA_ROOT).replace(os.sep, "/")
-            Post.objects.filter(pk=self.pk).update(thumbnail=self.thumbnail.name)
+
+            # with: يغلق ملف المصدر (على Windows كان يبقى مفتوحاً فيمنع الحذف/النقل لاحقاً)
+            with Image.open(source.path) as image:
+                image.thumbnail((400, 300), Image.Resampling.LANCZOS)
+                if thumb_path.lower().endswith(('.jpg', '.jpeg')) and image.mode not in ('RGB', 'L'):
+                    image = image.convert('RGB')  # JPEG لا يدعم الشفافية (RGBA/P)
+                image.save(thumb_path)
+
+            old_name = self.thumbnail.name if self.thumbnail else ''
+            self.thumbnail.name = thumb_name
+            Post.objects.filter(pk=self.pk).update(thumbnail=thumb_name)
+
+            # حذف ملف المصغرة القديمة إن اختلف الاسم (وكان مساراً نسبياً صالحاً داخل MEDIA_ROOT)
+            if old_name and old_name != thumb_name and ':' not in old_name and not old_name.startswith(('/', '\\')):
+                root = os.path.abspath(settings.MEDIA_ROOT)
+                old_path = os.path.abspath(os.path.join(root, *old_name.split('/')))
+                if old_path.startswith(root + os.sep) and os.path.isfile(old_path):
+                    try:
+                        os.remove(old_path)
+                    except OSError:
+                        pass
         except Exception as e:
-            import logging
             logging.getLogger(__name__).warning("خطأ في إنشاء الصورة المصغرة للمنشور %s: %s", self.pk, e)
 
     def get_absolute_url(self):
@@ -259,6 +373,18 @@ class Post(models.Model):
 
     def increment_views(self):
         Post.objects.filter(pk=self.pk).update(views=models.F("views") + 1)
+
+    @property
+    def comments_total(self):
+        """
+        عدد التعليقات المعتمدة فقط. يستخدم التجميع approved_comments_count إن وُجد (قوائم with_comment_count)
+        وإلا استعلاماً واحداً. القوالب القديمة تستخدم post.comments.count (يحسب غير المعتمدة أيضاً)؛
+        الأصح استخدام هذه الخاصية أو approved_comments_count.
+        """
+        annotated = self.__dict__.get('approved_comments_count')
+        if annotated is not None:
+            return annotated
+        return self.comments.filter(is_approved=True).count()
 
     @property
     def author_name(self):
@@ -353,8 +479,14 @@ class Comment(models.Model):
         return f'تعليق بواسطة {self.name} على {self.post.title}'
 
 
+# مفاتيح كاش معالجات السياق (context processors): تُقرأ في كل عرض صفحة فنخزّنها 60 ثانية
+SITE_SETTINGS_CACHE_KEY = 'core:ctx:site_settings'
+HERO_CACHE_KEY = 'core:ctx:hero'
+CONTEXT_CACHE_SECONDS = 60
+
+
 class SiteSettings(models.Model):
-    site_name = models.CharField(max_length=200, default='موقع التعليم', verbose_name="اسم الموقع")
+    site_name =models.CharField(max_length=200, default='موقع التعليم', verbose_name="اسم الموقع")
     site_description = models.TextField(blank=True, null=True, verbose_name="وصف الموقع")
     site_logo = models.ImageField(upload_to='site/', blank=True, null=True, verbose_name="شعار الموقع")
     
@@ -394,10 +526,10 @@ class SiteSettings(models.Model):
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
-        from django.core.cache import cache
         cache.delete('site_maintenance_mode')  # يطبق وضع الصيانة فوراً
         cache.delete('kz_ad_slots')
-    
+        cache.delete(SITE_SETTINGS_CACHE_KEY)  # إعدادات الموقع في معالج السياق
+
     class Meta:
         verbose_name = 'إعدادات الموقع'
         verbose_name_plural = 'إعدادات الموقع'
@@ -406,10 +538,14 @@ class heroSection(models.Model):
     title = models.CharField(max_length=200, verbose_name="العنوان")
     subtitle = models.CharField(max_length=300, blank=True, verbose_name="العنوان الفرعي")
     background_image = models.ImageField(upload_to='site/hero/', blank=True, null=True, verbose_name="صورة الخلفية")
-    
+
     def __str__(self):
         return self.title
-    
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        cache.delete(HERO_CACHE_KEY)
+
     class Meta:
         verbose_name = 'hero قسم'
         verbose_name_plural = 'hero قسم'
@@ -474,6 +610,17 @@ class UserProfile(models.Model):
         self.save(update_fields=['posts_count', 'comments_count'])
 
 
+
+
+@receiver(post_delete, sender=SiteSettings)
+def clear_site_settings_cache_on_delete(sender, **kwargs):
+    # الحذف الجماعي (queryset.delete / الحذف المتسلسل) لا يستدعي model.delete()، فنعتمد الإشارة
+    cache.delete_many(['site_maintenance_mode', 'kz_ad_slots', SITE_SETTINGS_CACHE_KEY])
+
+
+@receiver(post_delete, sender=heroSection)
+def clear_hero_cache_on_delete(sender, **kwargs):
+    cache.delete(HERO_CACHE_KEY)
 
 
 @receiver(post_save, sender=User)

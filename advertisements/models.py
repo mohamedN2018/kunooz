@@ -145,7 +145,8 @@ class Advertisement(models.Model):
     def days_remaining(self):
         """عدد الأيام المتبقية حتى انتهاء الإعلان"""
         if self.end_date:
-            remaining = (self.end_date.date() - timezone.now().date()).days
+            # التاريخان بتوقيت القاهرة (كان .date() على UTC فيتأخر العدّ ساعات عن اليوم المحلي)
+            remaining = (timezone.localtime(self.end_date).date() - timezone.localdate()).days
             return max(0, remaining)
         return 0
     

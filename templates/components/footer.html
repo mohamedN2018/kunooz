@@ -1,0 +1,56 @@
+{% load static ui %}
+<footer class="kz-footer mt-16 kz-main" data-noprint>
+    <div class="kz-container py-12 grid gap-10 md:grid-cols-2 lg:grid-cols-4">
+        <div class="lg:col-span-1">
+            <a href="{% url 'home' %}" class="kz-logo mb-3">
+                {% if url_media.site_logo %}<img src="{{ url_media.site_logo.url }}" alt="" height="40" style="height:2.5rem;width:auto">
+                {% else %}<picture><source srcset="{% static 'images/logo-sm.webp' %}" type="image/webp"><img src="{% static 'images/logo-sm.png' %}" alt="" width="109" height="40" loading="lazy"></picture>{% endif %}
+                <span class="sr-only">{{ url_media.site_name|default:'كنوز' }}</span>
+            </a>
+            <p class="text-muted text-sm leading-7 max-w-xs">{{ url_media.site_description|default:'منصة عربية تجمع الكورسات والمقالات والمنح التدريبية والكتب والملخصات في مكان واحد.' }}</p>
+            <div class="flex gap-2 mt-4">
+                {% if url_media.facebook_url %}<a class="kz-btn kz-btn-secondary kz-btn-icon" href="{{ url_media.facebook_url }}" target="_blank" rel="noopener" aria-label="فيسبوك">{% icon "facebook" %}</a>{% endif %}
+                {% if url_media.instagram_url %}<a class="kz-btn kz-btn-secondary kz-btn-icon" href="{{ url_media.instagram_url }}" target="_blank" rel="noopener" aria-label="إنستغرام">{% icon "instagram" %}</a>{% endif %}
+                {% if url_media.youtube_url %}<a class="kz-btn kz-btn-secondary kz-btn-icon" href="{{ url_media.youtube_url }}" target="_blank" rel="noopener" aria-label="يوتيوب">{% icon "youtube" %}</a>{% endif %}
+                <a class="kz-btn kz-btn-secondary kz-btn-icon" href="{% url 'feed' %}" aria-label="اشتراك RSS">{% icon "rss" %}</a>
+            </div>
+        </div>
+
+        <nav aria-labelledby="ft-sections">
+            <h2 id="ft-sections" class="text-base mb-3">الأقسام</h2>
+            <ul class="space-y-2 text-sm">
+                <li><a href="{% url 'courses' %}">الكورسات</a></li>
+                <li><a href="{% url 'articles' %}">المقالات</a></li>
+                <li><a href="{% url 'grants' %}">المنح والتدريبات</a></li>
+                <li><a href="{% url 'books' %}">الكتب والملخصات</a></li>
+            </ul>
+        </nav>
+
+        <nav aria-labelledby="ft-about">
+            <h2 id="ft-about" class="text-base mb-3">عن الموقع</h2>
+            <ul class="space-y-2 text-sm">
+                <li><a href="{% url 'about' %}">من نحن</a></li>
+                <li><a href="{% url 'contact' %}">تواصل معنا</a></li>
+                <li><a href="{% url 'advertise' %}">أعلن معنا</a></li>
+                <li><a href="{% url 'privacy' %}">سياسة الخصوصية</a></li>
+                <li><a href="{% url 'terms' %}">شروط الاستخدام</a></li>
+            </ul>
+        </nav>
+
+        <div>
+            <h2 class="text-base mb-3">ابحث في كنوز</h2>
+            <form action="{% url 'search' %}" method="get" role="search" class="flex gap-2">
+                <label for="footer-search" class="sr-only">ابحث في الموقع</label>
+                <input id="footer-search" type="search" name="q" class="kz-input" placeholder="كلمة البحث…" autocomplete="off" required minlength="2">
+                <button type="submit" class="kz-btn kz-btn-primary kz-btn-icon" aria-label="بحث">{% icon "search" %}</button>
+            </form>
+            {% if url_media.contact_email %}<p class="text-sm text-muted mt-4">{% icon "mail" %} <a href="mailto:{{ url_media.contact_email }}" class="underline-offset-4 hover:underline">{{ url_media.contact_email }}</a></p>{% endif %}
+        </div>
+    </div>
+    <div class="border-t border-line">
+        <div class="kz-container py-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+            <p>© {% now "Y" %} {{ url_media.site_name|default:'كنوز' }}. جميع الحقوق محفوظة.</p>
+            <p>تصميم وتطوير <a href="https://mohamednabilpro.deplois.net/" target="_blank" rel="noopener" class="hover:text-brand">محمد نبيل</a></p>
+        </div>
+    </div>
+</footer>

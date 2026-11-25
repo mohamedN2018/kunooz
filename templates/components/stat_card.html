@@ -1,0 +1,10 @@
+{% load ui %}{% comment %}بطاقة رقم. المعاملات: label، value، icon (اختياري)، section (اختياري: courses|articles|grants|books)، count (True ليعدّ الرقم عند الظهور).{% endcomment %}
+<div class="kz-card kz-stat" {% if section %}data-section="{{ section }}"{% endif %}>
+    <div class="flex items-center justify-between gap-3">
+        <div>
+            <div class="kz-stat__value" {% if count %}data-count-to="{{ value|default:0 }}"{% endif %}>{{ value|default:0 }}</div>
+            <div class="kz-stat__label">{{ label }}</div>
+        </div>
+        {% if icon %}<span class="grid place-items-center size-11 rounded-xl" style="background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c-ink)">{% icon icon %}</span>{% endif %}
+    </div>
+</div>

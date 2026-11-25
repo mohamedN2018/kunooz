@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% load ui %}
+{% comment %}هيكل صفحات الأخطاء 400/403/404 (500 والصيانة مستقلتان عمداً). الكتل: error_code، error_title، error_text، error_extra.{% endcomment %}
+{% block meta %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block scene %}notfound{% endblock %}
+{% block ad_header %}{% endblock %}{% block ad_footer %}{% endblock %}
+{% block content %}
+<section class="kz-container min-h-[70dvh] grid place-items-center py-16 text-center">
+    <div class="max-w-xl">
+        <p class="text-8xl md:text-9xl font-extrabold kz-grad-text leading-none kz-num" data-reveal="fade">{% block error_code %}{% endblock %}</p>
+        <h1 class="text-2xl md:text-3xl font-extrabold mt-4" data-reveal style="--i:1">{% block error_title %}{% endblock %}</h1>
+        <p class="text-ink-2 mt-3" data-reveal style="--i:2">{% block error_text %}{% endblock %}</p>
+        {% block error_extra %}
+        <form action="{% url 'search' %}" method="get" role="search" class="mt-8 flex gap-2 max-w-md mx-auto" data-reveal style="--i:3">
+            <label for="err-q" class="sr-only">ابحث في الموقع</label>
+            <input id="err-q" type="search" name="q" class="kz-input" placeholder="ابحث عمّا تريد…" required minlength="2">
+            <button type="submit" class="kz-btn kz-btn-primary">{% icon "search" %}بحث</button>
+        </form>
+        {% endblock %}
+        <p class="mt-6" data-reveal style="--i:4"><a href="{% url 'home' %}" class="kz-btn kz-btn-secondary">{% icon "home" %}العودة للرئيسية</a></p>
+    </div>
+</section>
+{% endblock %}

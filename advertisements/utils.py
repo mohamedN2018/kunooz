@@ -1,5 +1,6 @@
 import logging
 from django.core.cache import cache
+from django.utils.translation import gettext_lazy as _
 from django.utils import timezone
 from django.db.models import Sum
 from .models import Advertisement, AdPlacement
@@ -31,7 +32,7 @@ def get_ad_analytics(start_date=None, end_date=None):
     }
     
     # تحليل حسب النوع
-    for ad_type, _ in Advertisement.AD_TYPE_CHOICES:
+    for ad_type, _label in Advertisement.AD_TYPE_CHOICES:  # لا نظلل _ (gettext) بمتغير الحلقة
         type_ads = ads.filter(ad_type=ad_type)
         analytics['by_type'][ad_type] = {
             'count': type_ads.count(),
@@ -95,69 +96,3 @@ def validate_ad_image(image):
         return False, _('Invalid or corrupted image')
     
     return True, None
-
-def generate_ad_code(ad_type, content, link, ad_id):
-    """
-    توليد كود HTML/JavaScript للإعلان
-    """
-    base_url = '/ads/'  # تأكد من ضبط هذا حسب إعداداتك
-    
-    if ad_type == 'banner':
-        return f'''
-        <div class="ad-banner" data-ad-id="{ad_id}">
-            <a href="{base_url}click/{ad_id}/" target="_blank" 
-               onclick="this.parentNode.querySelector('.ad-impression').src='{base_url}impression/{ad_id}/';">
-                <img src="{content}" alt="Advertisement" class="img-fluid">
-            </a>
-            <img src="{base_url}impression/{ad_id}/" class="ad-impression" style="display:none;">
-        </div>
-        '''
-    
-    elif ad_type == 'text':
-        return f'''
-        <div class="ad-text" data-ad-id="{ad_id}">
-            <a href="{base_url}click/{ad_id}/" target="_blank" 
-               onclick="this.parentNode.querySelector('.ad-impression').src='{base_url}impression/{ad_id}/';"
-               class="text-ad-link">
-                {content}
-            </a>
-            <img src="{base_url}impression/{ad_id}/" class="ad-impression" style="display:none;">
-        </div>
-        '''
-    
-    elif ad_type == 'html':
-        # HTML مخصص - نضيف فقط تتبع
-        return f'''
-        <div data-ad-id="{ad_id}">
-            {content}
-            <script>
-            document.addEventListener('DOMContentLoaded', function() {{
-                var adDiv = document.querySelector('[data-ad-id="{ad_id}"]');
-                var links = adDiv.querySelectorAll('a');
-                links.forEach(function(link) {{
-                    link.addEventListener('click', function() {{
-                        var img = new Image();
-                        img.src = '{base_url}click/{ad_id}/';
-                    }});
-                }});
-                
-                // تسجيل الظهور
-                var impression = new Image();
-                impression.src = '{base_url}impression/{ad_id}/';
-            }});
-            </script>
-        </div>
-        '''
-    
-    elif ad_type == 'video':
-        return f'''
-        <div class="ad-video" data-ad-id="{ad_id}">
-            <video width="100%" controls onclick="window.open('{base_url}click/{ad_id}/', '_blank');">
-                <source src="{content}" type="video/mp4">
-                Your browser does not support the video tag.
-            </video>
-            <img src="{base_url}impression/{ad_id}/" class="ad-impression" style="display:none;">
-        </div>
-        '''
-    
-    return ''

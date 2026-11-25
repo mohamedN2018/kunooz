@@ -1,0 +1,11 @@
+{% load ui %}{% comment %}
+عدّاد رابط مؤجل (موحّد للمقال/الكتب/المنح). المعاملات: seconds، url، label (نص الزر بعد الانتهاء)، hint (نص فوق العدّاد، اختياري).
+الرابط لا يوجد في HTML (يُقرأ من data-url بعد انتهاء العدّ)، وبدون JS يظهر الرابط المباشر داخل <noscript>.
+{% endcomment %}
+<div class="kz-card kz-card-pad text-center" data-countdown data-seconds="{{ seconds|default:0 }}" {% if section %}data-section="{{ section }}"{% endif %}>
+    {% if hint %}<p class="text-muted text-sm mb-3">{{ hint }}</p>{% endif %}
+    <div class="kz-ring mx-auto mb-4" style="--p:100" aria-hidden="true"><span data-countdown-value>{{ seconds|default:0 }}</span></div>
+    <div class="kz-progress mb-4" aria-hidden="true"><span data-countdown-bar></span></div>
+    <button type="button" class="kz-btn kz-btn-primary kz-btn-lg" data-countdown-go data-url="{{ url }}" disabled aria-live="polite">{% icon "external" %}{{ label|default:"الانتقال إلى الرابط" }}</button>
+    <noscript><p class="mt-3"><a class="kz-btn kz-btn-secondary" href="{{ url }}" rel="noopener nofollow" target="_blank">{{ label|default:"الانتقال إلى الرابط" }}</a></p></noscript>
+</div>

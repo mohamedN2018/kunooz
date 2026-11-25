@@ -12,7 +12,8 @@ class AdvertisementForm(forms.ModelForm):
     )
     end_date = forms.DateTimeField(
         widget=forms.DateTimeInput(attrs={'type': 'datetime-local'}),
-        initial=timezone.now() + timezone.timedelta(days=30)
+        # callable: كان يُحسب مرة واحدة عند استيراد الملف فيبقى "بعد 30 يوماً" من لحظة تشغيل الخادم
+        initial=lambda: timezone.now() + timezone.timedelta(days=30)
     )
     
     class Meta:

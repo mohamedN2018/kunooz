@@ -1,0 +1,32 @@
+{% load ui %}{% comment %}
+بطاقة منشور واحدة لكل الموقع. المعاملات: post (مطلوب)، show_category (افتراضي: نعم)، index (لتتابع الظهور)، eager (للصور فوق الطيّ).
+اللون يأتي من القسم: data-section = post.category.category_type.
+{% endcomment %}
+<article class="kz-card kz-card-hover kz-post-card" data-section="{{ post.category.category_type }}" data-reveal style="--i:{{ index|default:0 }};--vt-name:post-{{ post.pk }}">
+    <div class="kz-post-card__media vt-media">
+        {% with img=post.card_image %}
+        {% if img %}
+        <img src="{{ img.url }}" alt="" width="400" height="300" {% if eager %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async">
+        {% else %}
+        <div class="kz-post-card__ph" aria-hidden="true">{% category_icon post.category %}</div>
+        {% endif %}
+        {% endwith %}
+        {% if show_category|default_if_none:True %}
+        <span class="kz-badge kz-badge-section absolute top-3 end-3 backdrop-blur">{% category_icon post.category %}{{ post.category.name }}</span>
+        {% endif %}
+        {% if post.deadline and not post.deadline_passed and post.days_to_deadline <= 7 %}
+        <span class="kz-badge kz-badge-danger absolute top-3 start-3">{% icon "hourglass" %}ينتهي قريباً</span>
+        {% elif post.deadline_passed %}
+        <span class="kz-badge absolute top-3 start-3">انتهى</span>
+        {% endif %}
+    </div>
+    <div class="kz-post-card__body">
+        <h3 class="kz-post-card__title vt-title" style="--vt-name:title-{{ post.pk }}"><a href="{{ post.get_absolute_url }}" dir="auto">{{ post.title }}</a></h3>
+        {% if post.excerpt %}<p class="kz-post-card__excerpt" dir="auto">{{ post.excerpt }}</p>{% endif %}
+        <div class="kz-post-card__meta">
+            <span class="inline-flex items-center gap-1">{% icon "calendar" %}<time datetime="{{ post.publish_date|default:post.created_at|date:'c' }}">{{ post.publish_date|default:post.created_at|date:"j F Y" }}</time></span>
+            <span class="inline-flex items-center gap-1 kz-num">{% icon "eye" %}{{ post.views }}</span>
+            <span class="inline-flex items-center gap-1 kz-num">{% icon "message" %}{{ post.approved_comments_count|default:post.comments_total|default:0 }}</span>
+        </div>
+    </div>
+</article>

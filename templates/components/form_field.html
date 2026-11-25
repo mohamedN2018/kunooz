@@ -1,0 +1,16 @@
+{% load ui %}{% comment %}
+حقل نموذج كامل (label مربوط + مساعدة + أخطاء مربوطة بـ aria-describedby). المعاملات: field (مطلوب)، icon (اختياري)، hint (اختياري).
+Django 5 يربط aria-describedby تلقائياً عبر field.as_widget إن كان help_text موجوداً.
+{% endcomment %}
+<div class="kz-field">
+    {% if field.field.widget.input_type == 'checkbox' %}
+    <label class="flex items-start gap-3 cursor-pointer">
+        {{ field }}<span class="text-sm">{{ field.label }}</span>
+    </label>
+    {% else %}
+    <label for="{{ field.id_for_label }}" class="kz-label">{{ field.label }}{% if field.field.required %}<span class="text-danger" aria-hidden="true"> *</span>{% endif %}</label>
+    {% if icon %}<div class="kz-field-icon">{% icon icon %}{{ field }}</div>{% else %}{{ field }}{% endif %}
+    {% endif %}
+    {% if hint or field.help_text %}<p class="kz-help" id="{{ field.auto_id }}_hint">{{ hint|default:field.help_text }}</p>{% endif %}
+    {% for err in field.errors %}<p class="kz-error" role="alert">{{ err }}</p>{% endfor %}
+</div>

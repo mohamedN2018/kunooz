@@ -3,7 +3,8 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import login, authenticate, logout, update_session_auth_hash
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from django.db.models import Q, Count, Sum
+from django.db.models import Q, Count, Sum, Min
+from django.core.cache import cache
 from django.utils import timezone
 from django.http import JsonResponse, HttpResponseForbidden, HttpResponse
 from django.contrib import messages
@@ -24,6 +25,8 @@ from django.urls import reverse
 from .models import *
 from .forms import *
 from . import ratelimit
+from .requestinfo import is_bot_request, is_prefetch
+import hashlib
 import json
 import logging
 from datetime import datetime
@@ -98,10 +101,12 @@ def robots_txt(request):
 # ======== الصفحات الرئيسية ========
 def home(request):
     """الصفحة الرئيسية"""
-    published = Post.objects.live().select_related('category')
+    published = Post.objects.live()
 
     def latest(category_type):
-        return list(published.filter(category__category_type=category_type).order_by('-publish_date')[:6])
+        # with_card_data: الكاتب وملفه والوسوم وعدد التعليقات المعتمدة بدفعات ثابتة (بلا N+1 لكل بطاقة)
+        return list(published.filter(category__category_type=category_type).with_card_data()
+                    .order_by('-publish_date')[:6])
 
     # الأعداد الحقيقية لكل قسم (القالب كان يعرض عدد الشريحة المحدودة بـ 6 فيظهر "6+" دائماً كحد أقصى)
     counts = dict(
@@ -129,20 +134,15 @@ def articles(request):
     
     # إحصائيات حقيقية
     total_posts = posts_list.count()
-    total_authors = User.objects.filter(
-        posts__category__category_type='articles',
-        posts__status='published'
-    ).distinct().count()
+    # الكتّاب والتعليقات المعتمدة على المنشورات الظاهرة فقط (المجدولة/المسودات لا تُحسب للزوار)
+    live_ids = posts_list.order_by().values('pk')
+    total_authors = User.objects.filter(posts__in=live_ids).distinct().count()
     total_views = posts_list.aggregate(total_views=Sum('views'))['total_views'] or 0
-    total_comments = Comment.objects.filter(
-        post__category__category_type='articles',
-        post__status='published',
-        is_approved=True
-    ).count()
-    
+    total_comments = Comment.objects.filter(post__in=live_ids, is_approved=True).count()
+
     # المقالات المميزة
-    featured_posts = posts_list.filter(views__gte=100)[:2]
-    
+    featured_posts = posts_list.filter(views__gte=100).with_card_data()[:2]
+
     # التصفية
     category_filter = request.GET.get('category', '')
     sort_by = request.GET.get('sort', 'newest')
@@ -153,17 +153,18 @@ def articles(request):
     if sort_by == 'popular':
         posts_list = posts_list.order_by('-views')
     elif sort_by == 'commented':
-        posts_list = posts_list.annotate(comment_count=Count('comments')).order_by('-comment_count')
-    
-    paginator = Paginator(posts_list, 12)
+        # التعليقات المعتمدة فقط (كان Count('comments') يحسب غير المعتمدة أيضاً)
+        posts_list = posts_list.with_comment_count().order_by('-approved_comments_count', '-publish_date')
+
+    paginator = Paginator(posts_list.with_card_data(), 12)
     page_number = request.GET.get('page')
     posts = paginator.get_page(page_number)
-    
-    # التصنيفات المتاحة
+
+    # التصنيفات المتاحة (عدد المنشورات الظاهرة فقط)
     available_categories = Category.objects.filter(
         category_type='articles'
-    ).annotate(post_count=Count('posts')).order_by('-post_count')
-    
+    ).annotate(post_count=live_post_count()).order_by('-post_count')
+
     return render(request, 'articles.html', {
         'category': category,
         'posts': posts,
@@ -197,10 +198,9 @@ def books(request):
     
     total_downloads = posts_list.aggregate(total_downloads=Sum('views'))['total_downloads'] or 0
     total_authors = User.objects.filter(
-        posts__category__category_type='books',
-        posts__status='published'
+        posts__in=posts_list.order_by().values('pk')
     ).distinct().count()
-    
+
     # التصفية
     book_type = request.GET.get('type', '')
     book_category = request.GET.get('category', '')
@@ -224,18 +224,18 @@ def books(request):
     elif sort_by == 'popular':
         posts_list = posts_list.order_by('-views')
     
-    paginator = Paginator(posts_list, 12)
+    paginator = Paginator(posts_list.with_card_data(), 12)
     page_number = request.GET.get('page')
     posts = paginator.get_page(page_number)
-    
+
     # الكتب الموصى بها (الأكثر مشاهدة)
-    recommended_books = posts_list.order_by('-views')[:2]
-    
-    # التصنيفات المتاحة
+    recommended_books = posts_list.with_card_data().order_by('-views')[:2]
+
+    # التصنيفات المتاحة (عدد المنشورات الظاهرة فقط)
     available_categories = Category.objects.filter(
         category_type='books'
-    ).annotate(post_count=Count('posts')).order_by('-post_count')
-    
+    ).annotate(post_count=live_post_count()).order_by('-post_count')
+
     return render(request, 'books.html', {
         'category': category,
         'posts': posts,
@@ -272,17 +272,17 @@ def courses(request):
     if sort_by == 'popular':
         posts_list = posts_list.order_by('-views')
     elif sort_by == 'commented':
-        posts_list = posts_list.annotate(comment_count=Count('comments')).order_by('-comment_count')
-    
-    paginator = Paginator(posts_list, 12)
+        posts_list = posts_list.with_comment_count().order_by('-approved_comments_count', '-publish_date')
+
+    paginator = Paginator(posts_list.with_card_data(), 12)
     page_number = request.GET.get('page')
     posts = paginator.get_page(page_number)
-    
-    # التصنيفات المتاحة
+
+    # التصنيفات المتاحة (عدد المنشورات الظاهرة فقط)
     categories = Category.objects.filter(
         category_type='courses'
-    ).annotate(post_count=Count('posts')).order_by('-post_count')
-    
+    ).annotate(post_count=live_post_count()).order_by('-post_count')
+
     return render(request, 'courses.html', {
         'category': category,
         'posts': posts,
@@ -303,8 +303,8 @@ def grants(request):
     # المنح المميزة (التي تحتوي على كلمات مفتاحية مميزة)
     featured_grants = posts_list.filter(
         Q(seo_keywords__icontains='مميز') | Q(seo_keywords__icontains='ممولة')
-    )[:2]
-    
+    ).with_card_data()[:2]
+
     # التصفية
     grant_type = request.GET.get('type', '')
     if grant_type not in ('scholarship', 'training'):
@@ -348,10 +348,10 @@ def grants(request):
         Q(title__icontains='ممولة') | Q(seo_keywords__icontains='ممولة')
     ).count()
     
-    paginator = Paginator(posts_list, 12)
+    paginator = Paginator(posts_list.with_card_data(), 12)
     page_number = request.GET.get('page')
     posts = paginator.get_page(page_number)
-    
+
     return render(request, 'grants.html', {
         'category': category,
         'posts': posts,
@@ -365,12 +365,36 @@ def grants(request):
     })
 
 # ======== تفاصيل المنشور ========
+VIEW_COUNT_WINDOW_SECONDS = 12 * 3600  # مشاهدة واحدة لكل زائر/منشور كل 12 ساعة
+
+
+def should_count_view(request, post):
+    """
+    هل تُحتسب هذه الزيارة مشاهدة جديدة للمنشور؟ (كان UPDATE يُنفَّذ مع كل GET، فتتضخم العدّادات بالتحديث والبوتات).
+    لا تُحتسب: غير GET، الجلب المسبق للمتصفح، البوتات، طاقم الموقع وكاتب المنشور،
+    وأي زيارة مكررة لنفس الزائر (IP + User-Agent) لنفس المنشور خلال 12 ساعة.
+    الـ cache الافتراضي لكل عملية (تقريبي)، ودقيق مع Redis.
+    """
+    if request.method != 'GET' or is_prefetch(request) or is_bot_request(request):
+        return False
+    user = request.user
+    if user.is_authenticated and (user.is_staff or post.author_id == user.id):
+        return False
+    ident = hashlib.sha256(
+        ('%s|%s' % (ratelimit.client_ip(request), request.META.get('HTTP_USER_AGENT', ''))).encode()
+    ).hexdigest()[:24]
+    # cache.add ذري: تنجح لأول طلب فقط خلال النافذة
+    return cache.add('postview:%s:%s' % (post.pk, ident), 1, VIEW_COUNT_WINDOW_SECONDS)
+
+
 def post_detail(request, slug):
     """عرض منشور معين"""
     post = get_object_or_404(Post.objects.live().select_related('author', 'author__profile', 'category').prefetch_related('tags'), slug=slug)
 
-    # زيادة عدد المشاهدات
-    post.increment_views()
+    # زيادة عدد المشاهدات (مرة لكل زائر كل 12 ساعة، بدون بوتات ولا جلب مسبق)
+    if should_count_view(request, post):
+        post.increment_views()
+        post.views += 1  # ليظهر الرقم محدَّثاً في نفس الصفحة
 
     # المنشورات القديمة حُفظت قبل إضافة التنظيف؛ ننظفها عند العرض أيضاً
     post.content = sanitize_html(post.content)
@@ -419,8 +443,8 @@ def post_detail(request, slug):
     # الحصول على المنشورات المشابهة
     similar_posts = Post.objects.live().filter(
         category=post.category,
-    ).exclude(id=post.id).order_by('-publish_date')[:4]
-    
+    ).exclude(id=post.id).with_card_data().order_by('-publish_date')[:4]
+
     return render(request, 'post_detail.html', {
         'post': post,
         'comments': comments,
@@ -608,7 +632,7 @@ def delete_post(request, id):
 # ======== الوسوم ========
 def tag_posts(request, slug):
     tag = get_object_or_404(Tag, slug=slug)
-    posts = Post.objects.live().filter(tags=tag).select_related('category').order_by('-publish_date')
+    posts = Post.objects.live().filter(tags=tag).with_card_data().order_by('-publish_date')
     page_obj = Paginator(posts, 12).get_page(request.GET.get('page'))
     return render(request, 'tag_posts.html', {'tag': tag, 'posts': page_obj})
 
@@ -616,7 +640,7 @@ def tag_posts(request, slug):
 # ======== قائمة المراجعة ========
 @user_passes_test(lambda u: u.is_staff)
 def review_queue(request):
-    posts = Post.objects.filter(status=Post.Status.REVIEW).select_related('author', 'category').order_by('created_at')
+    posts = Post.objects.filter(status=Post.Status.REVIEW).with_card_data().order_by('created_at')
     page_obj = Paginator(posts, 20).get_page(request.GET.get('page'))
     return render(request, 'staff/review_queue.html', {'posts': page_obj, 'title': 'منشورات بانتظار المراجعة'})
 
@@ -639,25 +663,28 @@ def search(request):
     category_filter = request.GET.get('category', '')
     sort_by = request.GET.get('sort', 'relevance')
     
-    if query:
+    # التصفح بالقسم بدون كلمة بحث (روابط Category.get_absolute_url = /search/?category=articles) يعرض منشورات القسم
+    if query or category_filter:
         # بناء استعلام البحث
-        search_queries = Q(
-            Q(title__icontains=query) | 
-            Q(content__icontains=query) |
-            Q(excerpt__icontains=query) |
-            Q(seo_title__icontains=query) |
-            Q(seo_description__icontains=query) |
-            Q(category__name__icontains=query) |
-            Q(tags__name__icontains=query)
-        )
-        
+        search_queries = Q()
+        if query:
+            search_queries &= (
+                Q(title__icontains=query) |
+                Q(content__icontains=query) |
+                Q(excerpt__icontains=query) |
+                Q(seo_title__icontains=query) |
+                Q(seo_description__icontains=query) |
+                Q(category__name__icontains=query) |
+                Q(tags__name__icontains=query)
+            )
+
         # تطبيق فلتر الفئة إذا موجود
         if category_filter:
             search_queries &= Q(category__category_type=category_filter)
-        
+
         # الحصول على النتائج
-        results = Post.objects.live().filter(search_queries).select_related('category').distinct()
-        
+        results = Post.objects.live().filter(search_queries).distinct()
+
         # تطبيق الترتيب
         if sort_by == 'date':
             results = results.order_by('-publish_date')
@@ -687,17 +714,17 @@ def search(request):
             'books': 0,
         }
     
-    # الترقيم
-    paginator = Paginator(results, 12)
+    # الترقيم (بطاقات النتائج: الفئة والكاتب والوسوم وعدد التعليقات بدفعات ثابتة)
+    paginator = Paginator(results.with_card_data(), 12)
     page = request.GET.get('page', 1)
-    
+
     try:
         page_obj = paginator.page(page)
     except PageNotAnInteger:
         page_obj = paginator.page(1)
     except EmptyPage:
         page_obj = paginator.page(paginator.num_pages)
-    
+
     # الفئات المتاحة للفلترة
     available_categories = Category.objects.filter(
         category_type__in=['courses', 'articles', 'grants', 'books']
@@ -740,23 +767,6 @@ def autocomplete_search(request):
             })
 
     return JsonResponse(results, safe=False)
-
-
-# ======== API للبلوكات ========
-@login_required
-@user_passes_test(is_content_editor)
-def api_upload_block_image(request):
-    """رفع صورة للبلوك"""
-    if request.method == 'POST' and request.FILES.get('image'):
-        image_file = request.FILES['image']
-        
-        return JsonResponse({
-            'success': True,
-            'filename': image_file.name,
-            'message': 'تم رفع الصورة بنجاح'
-        })
-    
-    return JsonResponse({'success': False, 'error': 'لم يتم رفع صورة'})
 
 
 # ======== المصادقة والمستخدمين ========
@@ -865,8 +875,8 @@ def profile(request):
     # جلب مقالات المستخدم مع الترقيم
     user_posts = Post.objects.filter(author=request.user).order_by('-created_at')
     
-    # الترقيم
-    paginator = Paginator(user_posts, 9)  # 9 مقالات لكل صفحة
+    # الترقيم (with_card_data: الفئة والوسوم وعدد التعليقات بدفعات ثابتة بدل استعلامات لكل بطاقة)
+    paginator = Paginator(user_posts.with_card_data(), 9)  # 9 مقالات لكل صفحة
     page_number = request.GET.get('page')
     posts_page = paginator.get_page(page_number)
     
@@ -891,7 +901,7 @@ def profile(request):
     recent_activities = []
     
     # إضافة المنشورات الجديدة كنشاط
-    recent_posts = user_posts[:5]
+    recent_posts = user_posts.select_related('category')[:5]  # القالب أدناه يقرأ post.category.name
     for post in recent_posts:
         recent_activities.append({
             'message': f'أنشأت مقال جديد: "{post.title[:30]}..."',
@@ -901,7 +911,7 @@ def profile(request):
         })
     
     # إضافة التعليقات كنشاط
-    recent_comments = Comment.objects.filter(post__author=request.user).order_by('-created_at')[:3]
+    recent_comments = Comment.objects.filter(post__author=request.user).select_related('post').order_by('-created_at')[:3]
     for comment in recent_comments:
         recent_activities.append({
             'message': f'تلقيت تعليق جديد على "{comment.post.title[:20]}..."',
@@ -1071,8 +1081,8 @@ def password_reset_complete(request):
 def dashboard(request):
     """لوحة تحكم المستخدم"""
     user = request.user
-    posts = Post.objects.filter(author=user).order_by('-created_at')[:10]
-    
+    posts = Post.objects.filter(author=user).with_card_data().order_by('-created_at')[:10]
+
     total_posts = Post.objects.filter(author=user).count()
     published_posts = Post.objects.filter(author=user, status='published').count()
     draft_posts = Post.objects.filter(author=user, status='draft').count()
@@ -1093,11 +1103,11 @@ def my_posts(request):
     """صفحة منشورات المستخدم الشخصية"""
     posts = Post.objects.filter(author=request.user).order_by('-created_at')
     
-    # الترقيم
-    paginator = Paginator(posts, 12)
+    # الترقيم (with_card_data: بلا N+1 على الفئة والوسوم والتعليقات)
+    paginator = Paginator(posts.with_card_data(), 12)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
-    
+
     return render(request, 'my_posts.html', {
         'posts': page_obj,
         'title': 'منشوراتي',
@@ -1120,13 +1130,13 @@ def content_dashboard(request):
         total_posts = Post.objects.count()
         published_posts = Post.objects.filter(status='published').count()
         draft_posts = Post.objects.filter(status='draft').count()
-        recent_posts = Post.objects.all().order_by('-created_at')[:5]
+        recent_posts = Post.objects.all().with_card_data().order_by('-created_at')[:5]
         new_comments = Comment.objects.filter(is_approved=False).count()
     else:
         total_posts = Post.objects.filter(author=user).count()
         published_posts = Post.objects.filter(author=user, status='published').count()
         draft_posts = Post.objects.filter(author=user, status='draft').count()
-        recent_posts = Post.objects.filter(author=user).order_by('-created_at')[:5]
+        recent_posts = Post.objects.filter(author=user).with_card_data().order_by('-created_at')[:5]
         new_comments = Comment.objects.filter(
             post__author=user,
             is_approved=False
@@ -1188,35 +1198,41 @@ def admin_dashboard(request):
         total_users = User.objects.count()
         total_views = Post.objects.aggregate(total_views=Sum('views'))['total_views'] or 0
         
-        recent_posts = Post.objects.all().select_related('category', 'author').order_by('-created_at')[:10]
+        recent_posts = Post.objects.all().with_card_data().order_by('-created_at')[:10]
         new_comments = Comment.objects.filter(is_approved=False).select_related('post').order_by('-created_at')[:10]
-        
+
     elif user.is_staff:
         total_posts = Post.objects.count()
         total_comments = Comment.objects.count()
         total_users = User.objects.count()
         total_views = Post.objects.aggregate(total_views=Sum('views'))['total_views'] or 0
         
-        recent_posts = Post.objects.all().select_related('category', 'author').order_by('-created_at')[:10]
+        recent_posts = Post.objects.all().with_card_data().order_by('-created_at')[:10]
         new_comments = Comment.objects.filter(is_approved=False).select_related('post').order_by('-created_at')[:10]
-        
+
     else:
         total_posts = Post.objects.filter(author=user).count()
         total_comments = Comment.objects.filter(post__author=user).count()
         total_users = 0
         total_views = Post.objects.filter(author=user).aggregate(total_views=Sum('views'))['total_views'] or 0
         
-        recent_posts = Post.objects.filter(author=user).select_related('category', 'author').order_by('-created_at')[:10]
+        recent_posts = Post.objects.filter(author=user).with_card_data().order_by('-created_at')[:10]
         new_comments = Comment.objects.filter(
             post__author=user,
             is_approved=False
         ).select_related('post').order_by('-created_at')[:10]
     
-    published_posts = Post.objects.filter(status='published').count()
+    # المحرر العادي يرى أرقامه هو فقط (كانت هذه الأعداد للموقع كله بينما total_posts/total_comments له وحده،
+    # فتخرج نسب غير منطقية مثل 3000% منشور)
+    if user.is_staff or user.is_superuser:
+        published_posts = Post.objects.filter(status='published').count()
+        approved_comments = Comment.objects.filter(is_approved=True).count()
+    else:
+        published_posts = Post.objects.filter(author=user, status='published').count()
+        approved_comments = Comment.objects.filter(post__author=user, is_approved=True).count()
     published_percentage = (published_posts / total_posts * 100) if total_posts > 0 else 0
-    
-    approved_comments = Comment.objects.filter(is_approved=True).count()
-    approved_comments_percentage = (approved_comments / total_comments * 100) if total_comments > 0 else 0
+
+    approved_comments_percentage= (approved_comments / total_comments * 100) if total_comments > 0 else 0
     
     if user.is_superuser:
         active_editors = UserProfile.objects.filter(is_content_editor=True).count()
@@ -1224,8 +1240,14 @@ def admin_dashboard(request):
         active_editors_percentage = (active_editors / total_users * 100) if total_users > 0 else 0
         
         today = timezone.localdate()
-        views_today = Post.objects.filter(publish_date__date=today).aggregate(Sum('views'))['views__sum'] or 0
-        
+        # مشاهدات صفحات اليوم فعلاً (من تحليلات الزيارات، بتوقيت القاهرة؛ بدون بوتات/طاقم الموقع).
+        # كان الرقم القديم مجموع مشاهدات المنشورات التي نُشرت اليوم، وهو شيء مختلف (يبقى متاحاً أدناه).
+        from analytics.models import PageView
+        day_start = timezone.make_aware(datetime.combine(today, datetime.min.time()))
+        views_today = PageView.objects.filter(timestamp__gte=day_start).count()
+        views_of_posts_published_today = (
+            Post.objects.filter(publish_date__date=today).aggregate(Sum('views'))['views__sum'] or 0)
+
         posts_by_type = {
             'courses': Post.objects.filter(category__category_type='courses').count(),
             'articles': Post.objects.filter(category__category_type='articles').count(),
@@ -1233,14 +1255,17 @@ def admin_dashboard(request):
             'books': Post.objects.filter(category__category_type='books').count(),
         }
         
-        days_since_start = max((timezone.now() - timezone.make_aware(datetime(2024, 1, 1))).days, 1)
+        # عمر الموقع من أول منشور فعلي (كان تاريخ 2024-01-01 ثابتاً في الكود)
+        first_post_at = Post.objects.aggregate(first=Min('created_at'))['first']
+        days_since_start = max((timezone.now() - first_post_at).days, 1) if first_post_at else 1
         average_views_per_day = total_views / days_since_start
-        
+
         admin_context = {
             'active_editors': active_editors,
             'non_editor_users': non_editor_users,
             'active_editors_percentage': round(active_editors_percentage, 1),
             'views_today': views_today,
+            'views_of_posts_published_today': views_of_posts_published_today,
             'posts_by_type': posts_by_type,
             'average_views_per_day': round(average_views_per_day, 1),
             'posts_today': Post.objects.filter(created_at__date=today).count(),
@@ -1455,32 +1480,6 @@ def manage_users(request):
 
 
 @user_passes_test(lambda u: u.is_superuser)
-def edit_user_role(request, user_id):
-    """تعديل دور المستخدم"""
-    user = get_object_or_404(User, id=user_id)
-    profile, created = UserProfile.objects.get_or_create(user=user)
-    
-    if request.method == 'POST':
-        form = UserRoleForm(request.POST, instance=profile)
-        if form.is_valid():
-            profile = form.save()
-            
-            user.is_staff = profile.is_content_editor
-            user.save()
-            
-            messages.success(request, f'تم تحديث صلاحيات المستخدم {user.username}')
-            return redirect('manage_users')
-    else:
-        form = UserRoleForm(instance=profile)
-    
-    return render(request, 'admin/edit_user_role.html', {
-        'form': form,
-        'user': user,
-        'title': f'تعديل صلاحيات المستخدم: {user.username}'
-    })
-
-
-@user_passes_test(lambda u: u.is_superuser)
 def system_logs(request):
     """عرض سجلات النظام"""
     all_logs = SystemLog.objects.all()
@@ -1505,10 +1504,10 @@ def staff_dashboard(request):
     total_posts = Post.objects.count()
     published_posts = Post.objects.filter(status='published').count()
     draft_posts = Post.objects.filter(status='draft').count()
-    recent_posts = Post.objects.all().order_by('-created_at')[:5]
+    recent_posts = Post.objects.all().with_card_data().order_by('-created_at')[:5]
     new_comments = Comment.objects.filter(is_approved=False).count()
     total_views = Post.objects.aggregate(total_views=Sum('views'))['total_views'] or 0
-    
+
     return render(request, 'staff/dashboard.html', {
         'title': 'لوحة تحكم Staff',
         'total_posts': total_posts,
@@ -1526,9 +1525,9 @@ def staff_dashboard(request):
 @user_passes_test(lambda u: u.is_staff)
 def staff_manage_posts(request):
     """إدارة المنشورات للـ Staff"""
-    posts = Post.objects.all().select_related('author', 'category').order_by('-created_at')
-    
-    paginator = Paginator(posts, 20)
+    posts = Post.objects.all().order_by('-created_at')
+
+    paginator = Paginator(posts.with_card_data(), 20)
     page = request.GET.get('page', 1)
     
     try:

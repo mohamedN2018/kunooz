@@ -1,0 +1,11 @@
+{% load ui %}{% comment %}
+رأس صفحة فرعية بلون القسم. المعاملات: title، lead، eyebrow (نص صغير فوق العنوان)، section (courses|articles|grants|books)، icon.
+المحتوى الإضافي (إحصاءات/أزرار) بعد الـ include في الصفحة نفسها.
+{% endcomment %}
+<header class="kz-pagehead" {% if section %}data-section="{{ section }}"{% endif %}>
+    <div class="kz-container">
+        {% if eyebrow or icon %}<p class="kz-eyebrow mb-3" data-reveal="fade">{% if icon %}{% icon icon %}{% endif %}{{ eyebrow }}</p>{% endif %}
+        <h1 class="text-3xl md:text-5xl font-extrabold leading-tight" data-reveal>{{ title }}</h1>
+        {% if lead %}<p class="mt-3 text-lg text-ink-2 max-w-2xl" data-reveal style="--i:1">{{ lead }}</p>{% endif %}
+    </div>
+</header>

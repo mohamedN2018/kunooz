@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% load ui %}
+{% comment %}هيكل لوحات المستخدم والطاقم: قائمة جانبية + محتوى. الكتل: app_title، app_lead، app_actions، app_body.{% endcomment %}
+{% block meta %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block ad_header %}{% endblock %}{% block ad_footer %}{% endblock %}
+{% block page_entry %}{% vite_asset 'app' %}{% endblock %}
+{% block content %}
+<div class="kz-container py-8 kz-app">
+    <aside class="kz-card kz-side" aria-label="قائمة اللوحة">{% include "components/app_nav.html" %}</aside>
+    <div class="min-w-0 space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-extrabold">{% block app_title %}{% endblock %}</h1>
+                <p class="text-muted">{% block app_lead %}{% endblock %}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">{% block app_actions %}{% endblock %}</div>
+        </div>
+        {% block app_body %}{% endblock %}
+    </div>
+</div>
+{% endblock %}

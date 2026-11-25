@@ -1,0 +1,20 @@
+{% load ui %}
+<dialog id="kz-search-dialog" class="kz-dialog" aria-label="بحث" data-noprint>
+    <form action="{% url 'search' %}" method="get" role="search">
+        <div class="flex items-center gap-3 px-5 py-4 border-b border-line">
+            {% icon "search" "text-muted" %}
+            <label for="kz-search-input" class="sr-only">ابحث عن كورسات، مقالات، منح، كتب</label>
+            <input id="kz-search-input" type="search" name="q" class="flex-1 bg-transparent outline-none text-lg" placeholder="ابحث عن كورسات، مقالات، منح، كتب…" autocomplete="off" aria-controls="kz-search-results" aria-expanded="false">
+            <kbd class="hidden sm:inline text-xs text-muted border border-line rounded px-2 py-0.5">Esc</kbd>
+            <button type="button" class="kz-btn kz-btn-ghost kz-btn-icon sm:hidden" data-search-close aria-label="إغلاق">{% icon "close" %}</button>
+        </div>
+        <div id="kz-search-results" class="kz-search-results py-2" hidden></div>
+        <div class="flex flex-wrap gap-2 px-5 py-3 border-t border-line text-sm">
+            <span class="text-muted">تصفح سريع:</span>
+            <a class="kz-chip" data-section="courses" href="{% url 'courses' %}">الكورسات</a>
+            <a class="kz-chip" data-section="articles" href="{% url 'articles' %}">المقالات</a>
+            <a class="kz-chip" data-section="grants" href="{% url 'grants' %}">المنح</a>
+            <a class="kz-chip" data-section="books" href="{% url 'books' %}">الكتب</a>
+        </div>
+    </form>
+</dialog>

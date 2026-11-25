@@ -191,6 +191,35 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# ---- واجهة Vite (frontend/): الناتج في static/dist ويُقرأ manifest.json عبر {% vite_asset %} ----
+# أثناء التطوير: cd frontend && npm run dev  ثم  VITE_DEV=True (HMR)
+VITE_DEV = config('VITE_DEV', default=False, cast=bool)
+VITE_DEV_SERVER = config('VITE_DEV_SERVER', default='http://127.0.0.1:5173')
+
+# ملفات Vite عليها hash في اسمها (assets/name-HASH.js): كاش سنة. باقي الـ static كاش قصير.
+import re as _re
+_VITE_HASHED = _re.compile(r'/dist/assets/.+-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$')
+
+
+def _whitenoise_immutable(path, url):
+    return bool(_VITE_HASHED.search(url))
+
+
+WHITENOISE_IMMUTABLE_FILE_TEST = _whitenoise_immutable
+
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    # gzip (وbrotli إن ثُبّتت الحزمة) مسبقاً عند collectstatic
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
+
+# ---- Cache: Redis إن ضُبط REDIS_URL (مشترك بين العمال: rate limit/صيانة/إعلانات دقيقة)، وإلا ذاكرة العملية ----
+_redis_url = config('REDIS_URL', default='')
+if _redis_url:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.redis.RedisCache', 'LOCATION': _redis_url}}
+else:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+
 # إعدادات crispy forms
 CRISPY_TEMPLATE_PACK = 'bootstrap4'
 

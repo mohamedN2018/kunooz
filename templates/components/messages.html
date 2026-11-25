@@ -1,0 +1,11 @@
+{% load ui %}{% if messages %}
+<div class="kz-container mt-4 space-y-2" aria-live="polite">
+    {% for message in messages %}
+    <div class="kz-alert kz-alert-{{ message.level_tag|default:'info' }}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}"{% if message.level_tag != 'error' %} data-autohide{% endif %}>
+        {% if message.level_tag == 'error' %}{% icon "x-circle" %}{% elif message.level_tag == 'success' %}{% icon "check-circle" %}{% elif message.level_tag == 'warning' %}{% icon "alert" %}{% else %}{% icon "info" %}{% endif %}
+        <span class="flex-1">{{ message }}</span>
+        <button type="button" class="opacity-70 hover:opacity-100" data-dismiss aria-label="إغلاق">{% icon "close" %}</button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}

@@ -76,10 +76,12 @@ class VisitorSession(models.Model):
         verbose_name_plural = "جلسات الزوار"
         ordering = ['-start_time']
         indexes = [
-            models.Index(fields=['session_id']),
+            # فهرس session_id حُذف: الحقل unique أصلاً فله فهرس تلقائي (كان مكرراً)
             models.Index(fields=['start_time']),
             models.Index(fields=['country']),
             models.Index(fields=['is_active']),
+            # إغلاق الجلسات القديمة وحذف البيانات القديمة (cleanup_data) يعتمدان على end_time
+            models.Index(fields=['end_time'], name='vsession_end_time_idx'),
         ]
     
     def __str__(self):
@@ -142,6 +144,10 @@ class PageView(models.Model):
         verbose_name = "مشاهدة صفحة"
         verbose_name_plural = "مشاهدات الصفحات"
         ordering = ['-timestamp']
+        indexes = [
+            # كل تقارير الزيارات تفلتر بالنطاق الزمني على timestamp
+            models.Index(fields=['timestamp'], name='pageview_timestamp_idx'),
+        ]
     
     def __str__(self):
         return f"{self.title} - {self.time_spent}"
@@ -164,7 +170,8 @@ class RealTimeVisitor(models.Model):
     @property
     def is_online(self):
         """التحقق إذا كان الزائر لا يزال متصلاً"""
-        return (timezone.now() - self.last_activity).seconds < 300  # 5 دقائق
+        # total_seconds وليس .seconds (الأخير يتجاهل الأيام فيبدو زائر الأمس "متصلاً")
+        return (timezone.now() - self.last_activity).total_seconds() < 300  # 5 دقائق
 
 class UserActivity(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, verbose_name="المستخدم")

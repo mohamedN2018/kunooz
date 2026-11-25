@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -16,6 +17,10 @@ class VisitorFlowTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_superuser('an_admin', 'an@example.test', 'Pass-12345!')
+
+    def setUp(self):
+        # live_json يخزّن نتيجته 10 ثوانٍ؛ الكاش لا يُفرَّغ بين الاختبارات تلقائياً
+        cache.clear()
 
     def visit(self, path='/', **extra):
         return self.client.get(path, HTTP_USER_AGENT=UA, **extra)

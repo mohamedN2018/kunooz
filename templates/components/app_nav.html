@@ -1,0 +1,34 @@
+{% load ui %}{% with page=request.resolver_match.url_name %}
+<nav aria-label="اللوحة">
+    <h2>حسابي</h2>
+    <a href="{% url 'dashboard' %}" {% if page == 'dashboard' %}aria-current="page"{% endif %}>{% icon "dashboard" %}لوحتي</a>
+    <a href="{% url 'my_posts' %}" {% if page == 'my_posts' %}aria-current="page"{% endif %}>{% icon "file-text" %}منشوراتي</a>
+    <a href="{% url 'profile' %}" {% if page == 'profile' %}aria-current="page"{% endif %}>{% icon "user" %}الملف الشخصي</a>
+
+    {% if user.is_staff or user.profile.is_content_editor %}
+    <h2>المحتوى</h2>
+    <a href="{% url 'create_post' %}" {% if page == 'create_post' %}aria-current="page"{% endif %}>{% icon "plus" %}منشور جديد</a>
+    <a href="{% url 'content_dashboard' %}" {% if page == 'content_dashboard' %}aria-current="page"{% endif %}>{% icon "layers" %}لوحة المحتوى</a>
+    <a href="{% url 'my_comments' %}" {% if page == 'my_comments' %}aria-current="page"{% endif %}>{% icon "message" %}تعليقات منشوراتي</a>
+    {% endif %}
+
+    {% if user.is_staff %}
+    <h2>الإدارة</h2>
+    <a href="{% url 'staff_dashboard' %}" {% if page == 'staff_dashboard' %}aria-current="page"{% endif %}>{% icon "shield" %}لوحة الطاقم</a>
+    <a href="{% url 'staff_manage_posts' %}" {% if page == 'staff_manage_posts' %}aria-current="page"{% endif %}>{% icon "list" %}كل المنشورات</a>
+    <a href="{% url 'review_queue' %}" {% if page == 'review_queue' %}aria-current="page"{% endif %}>{% icon "inbox" %}قائمة المراجعة</a>
+    <a href="{% url 'control_comments' %}" {% if page == 'control_comments' %}aria-current="page"{% endif %}>{% icon "message-plus" %}التعليقات</a>
+    {% if user.is_superuser %}
+    <a href="{% url 'control_dashboard' %}" {% if page == 'control_dashboard' %}aria-current="page"{% endif %}>{% icon "settings" %}لوحة التحكم</a>
+    <a href="{% url 'control_users' %}" {% if page == 'control_users' %}aria-current="page"{% endif %}>{% icon "users" %}المستخدمون</a>
+    <a href="{% url 'control_settings' %}" {% if page == 'control_settings' %}aria-current="page"{% endif %}>{% icon "sliders" %}إعدادات الموقع</a>
+    <a href="{% url 'control_logs' %}" {% if page == 'control_logs' %}aria-current="page"{% endif %}>{% icon "logs" %}سجل النظام</a>
+    {% endif %}
+
+    <h2>التحليلات والإعلانات</h2>
+    <a href="{% url 'analytics_dashboard' %}" {% if page == 'analytics_dashboard' %}aria-current="page"{% endif %}>{% icon "chart" %}حركة الزوار</a>
+    <a href="{% url 'visitors_log' %}" {% if page == 'visitors_log' %}aria-current="page"{% endif %}>{% icon "activity" %}سجل الزوار</a>
+    <a href="{% url 'advertisements:ads_report' %}" {% if page == 'ads_report' %}aria-current="page"{% endif %}>{% icon "megaphone" %}تقرير الإعلانات</a>
+    {% endif %}
+</nav>
+{% endwith %}
