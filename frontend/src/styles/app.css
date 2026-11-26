@@ -678,3 +678,9 @@ html.no-motion #kz-stage canvas { display: none; }
 /* ==== responsive-reader:end ==== */
 /* عناصر .sr-only (position:absolute) داخل حاويات التمرير كانت تتسرب خارجها وتولّد تمريراً أفقياً للصفحة */
 @layer components { .kz-table-wrap, .kz-card, .kz-panel { position: relative; } }
+
+/* صورة لم تُحمَّل: تختفي ويظهر بدلها خلفية القسم بأيقونة صورة بدل الأيقونة المكسورة */
+@layer components {
+  img.is-broken { visibility: hidden; }
+  .has-broken-img { background: linear-gradient(135deg, color-mix(in srgb, var(--c, var(--kz-brand)) 22%, var(--kz-raised)), var(--kz-raised)); }
+}

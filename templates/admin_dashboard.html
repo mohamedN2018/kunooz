@@ -4,26 +4,12 @@
 {% block app_lead %}نظرة عامة على الموقع: المحتوى، الزوار، التعليقات والنظام{% endblock %}
 {% block app_actions %}
 <a href="{% url 'create_post' %}" class="kz-btn kz-btn-primary kz-btn-sm">{% icon "plus" %}منشور جديد</a>
+<a href="{% url 'staff_schedule' %}" class="kz-btn kz-btn-secondary kz-btn-sm">{% icon "calendar" %}الجدولة</a>
 <a href="{% url 'analytics_dashboard' %}" class="kz-btn kz-btn-secondary kz-btn-sm">{% icon "chart" %}التحليلات</a>
 {% endblock %}
 {% block app_body %}
 <div class="kz-dash space-y-6">
-    <section aria-label="الأرقام الرئيسية" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {% include "components/stat_card.html" with label="إجمالي المنشورات" value=total_posts icon="file-text" count=True %}
-        {% include "components/stat_card.html" with label="المستخدمون" value=total_users icon="users" count=True %}
-        {% include "components/stat_card.html" with label="التعليقات" value=total_comments icon="message" count=True %}
-        {% include "components/stat_card.html" with label="إجمالي المشاهدات" value=total_views icon="eye" count=True %}
-    </section>
-
-    <section aria-labelledby="today-title">
-        <h2 class="mb-3 text-lg font-extrabold" id="today-title">اليوم</h2>
-        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {% include "components/stat_card.html" with label="مشاهدات الصفحات" value=views_today icon="activity" %}
-            {% include "components/stat_card.html" with label="منشورات جديدة" value=posts_today icon="pen" %}
-            {% include "components/stat_card.html" with label="تعليقات جديدة" value=comments_today icon="message-plus" %}
-            {% include "components/stat_card.html" with label="مستخدمون جدد" value=users_today icon="user-plus" %}
-        </div>
-    </section>
+    {% include "includes/admin_overview.html" %}
 
     <section class="grid gap-6 lg:grid-cols-2" aria-label="مؤشرات الجودة">
         <div class="kz-card kz-card-pad space-y-5">
@@ -52,19 +38,6 @@
         </div>
     </section>
 
-    <section aria-labelledby="quick-title">
-        <h2 class="mb-3 text-lg font-extrabold" id="quick-title">إجراءات سريعة</h2>
-        <div class="kz-quick">
-            <a href="{% url 'review_queue' %}">{% icon "inbox" %}قائمة المراجعة</a>
-            <a href="{% url 'control_comments' %}">{% icon "message-plus" %}إدارة التعليقات</a>
-            <a href="{% url 'control_users' %}">{% icon "users" %}المستخدمون</a>
-            <a href="{% url 'control_settings' %}">{% icon "sliders" %}إعدادات الموقع</a>
-            <a href="{% url 'control_logs' %}">{% icon "logs" %}سجل النظام</a>
-            <a href="{% url 'advertisements:ads_report' %}">{% icon "megaphone" %}تقرير الإعلانات</a>
-            <a href="{% url 'admin:index' %}">{% icon "shield" %}لوحة Django</a>
-        </div>
-    </section>
-
     <div class="space-y-6">
         <section class="kz-card kz-panel min-w-0" aria-labelledby="recent-title">
             <div class="kz-panel__head">
@@ -81,6 +54,17 @@
             {% include "includes/pending_comments.html" with comments=new_comments %}
         </section>
     </div>
+
+    <section aria-labelledby="admin-links-title">
+        <h2 class="mb-3 text-lg font-extrabold" id="admin-links-title">أدوات المشرف العام</h2>
+        <div class="kz-quick">
+            <a href="{% url 'control_users' %}">{% icon "users" %}المستخدمون</a>
+            <a href="{% url 'control_settings' %}">{% icon "sliders" %}إعدادات الموقع</a>
+            <a href="{% url 'control_logs' %}">{% icon "logs" %}سجل النظام</a>
+            <a href="{% url 'advertisements:ads_report' %}">{% icon "megaphone" %}تقرير الإعلانات</a>
+            <a href="{% url 'admin:index' %}">{% icon "shield" %}لوحة Django</a>
+        </div>
+    </section>
 
     <section class="kz-card kz-card-pad" aria-labelledby="sys-title">
         <h2 class="mb-3 text-lg font-extrabold" id="sys-title">معلومات النظام</h2>

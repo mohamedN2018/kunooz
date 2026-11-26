@@ -1,6 +1,7 @@
 from django.urls import path, include
 from django.contrib.auth import views as auth_views
 from . import views
+from . import staff_admin
 from .editor import upload_editor_image
 
 urlpatterns = [
@@ -59,7 +60,11 @@ urlpatterns = [
     
     # لوحة تحكم Staff
     path('staff/dashboard/', views.staff_dashboard, name='staff_dashboard'),
-    path('staff/posts/', views.staff_manage_posts, name='staff_manage_posts'),
+    path('staff/posts/', staff_admin.staff_manage_posts, name='staff_manage_posts'),
+    path('staff/posts/bulk/', staff_admin.post_bulk_action, name='staff_posts_bulk'),
+    path('staff/posts/<int:id>/status/', staff_admin.post_quick_status, name='staff_post_status'),
+    path('staff/posts/<int:id>/schedule/', staff_admin.post_reschedule, name='staff_post_schedule'),
+    path('staff/schedule/', staff_admin.schedule_view, name='staff_schedule'),
     
     # لوحة تحكم الإدارة الخاصة (بديل admin/)
     path('control/dashboard/', views.admin_dashboard, name='control_dashboard'),

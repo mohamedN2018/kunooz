@@ -9,6 +9,7 @@
     <h2>المحتوى</h2>
     <a href="{% url 'create_post' %}" {% if page == 'create_post' %}aria-current="page"{% endif %}>{% icon "plus" %}منشور جديد</a>
     <a href="{% url 'content_dashboard' %}" {% if page == 'content_dashboard' %}aria-current="page"{% endif %}>{% icon "layers" %}لوحة المحتوى</a>
+    <a href="{% url 'staff_schedule' %}" {% if page == 'staff_schedule' %}aria-current="page"{% endif %}>{% icon "calendar" %}جدولة النشر</a>
     <a href="{% url 'my_comments' %}" {% if page == 'my_comments' %}aria-current="page"{% endif %}>{% icon "message" %}تعليقات منشوراتي</a>
     {% endif %}
 

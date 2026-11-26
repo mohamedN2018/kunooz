@@ -491,15 +491,20 @@ class Post(models.Model):
         صورة البطاقات: المصغرة إن كان مسارها سليماً، وإلا الصورة الرئيسية.
         (منشورات قديمة حُفظت مصغرتها بمسار Windows مطلق مثل C:\\Users\\... فتظهر مكسورة)
         """
-        name = self.thumbnail.name if self.thumbnail else ''
-        if name and ':' not in name and not name.startswith(('/', '\\')):
+        # المصغرة فقط إن كان ملفها موجوداً فعلاً (مسارات Windows قديمة أو ملفات ضاعت من الـ volume)
+        from .images import file_exists
+        if file_exists(self.thumbnail):
             return self.thumbnail
         return self.get_main_image
 
     @property
     def get_main_image(self):
-        """الحصول على الصورة الرئيسية (الأفضلية للصورة الجديدة ثم القديمة)"""
-        return self.featured_image or self.image
+        """الصورة الرئيسية (الأفضلية للجديدة ثم القديمة)، مع تخطي ملف مفقود من التخزين."""
+        from .images import file_exists
+        for f in (self.featured_image, self.image):
+            if f and (not getattr(f, '_committed', True) or file_exists(f)):
+                return f
+        return None
 
 
 class PostRevision(models.Model):
@@ -697,6 +702,17 @@ def clear_site_settings_cache_on_delete(sender, **kwargs):
 @receiver(post_delete, sender=heroSection)
 def clear_hero_cache_on_delete(sender, **kwargs):
     cache.delete(HERO_CACHE_KEY)
+
+
+@receiver(models.signals.pre_save)
+def normalize_image_uploads(sender, instance, **kwargs):
+    """كل صورة مرفوعة في تطبيق core بصيغة لا تعرضها المتصفحات (BMP/TIFF/ICO/...) تتحوّل إلى PNG/JPEG."""
+    if sender._meta.app_label != 'core':
+        return
+    from .images import normalize_upload
+    for field in sender._meta.fields:
+        if isinstance(field, models.ImageField):
+            normalize_upload(getattr(instance, field.attname))
 
 
 @receiver(post_save, sender=User)

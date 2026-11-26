@@ -20,7 +20,9 @@ from PIL import Image, UnidentifiedImageError
 
 MAX_EDITOR_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_EDITOR_IMAGE_SIDE = 2000
-ALLOWED_IMAGE_FORMATS = {'JPEG': 'jpg', 'PNG': 'png', 'WEBP': 'webp', 'GIF': 'gif'}
+ALLOWED_IMAGE_FORMATS = {'JPEG': 'jpg', 'PNG': 'png', 'WEBP': 'webp', 'GIF': 'gif', 'AVIF': 'avif'}
+# صيغ يقرأها Pillow لكن لا تعرضها المتصفحات: تُعاد ترميزها PNG
+CONVERT_TO_PNG = {'BMP', 'TIFF', 'ICO', 'TGA', 'PPM', 'PCX', 'SGI', 'DIB', 'JPEG2000', 'PSD', 'IM', 'XBM'}
 
 
 class PostEditorWidget(forms.Textarea):
@@ -73,8 +75,10 @@ def upload_editor_image(request):
             return _error(f'الملف "{upload.name}" ليس صورة صالحة')
         if image.width * image.height > 40_000_000:   # قبل أي فك للبكسلات
             return _error(f'أبعاد الصورة "{upload.name}" كبيرة جداً (الحد 40 ميجابكسل)')
-        if fmt not in ALLOWED_IMAGE_FORMATS:
-            return _error('الصيغ المسموحة: JPG, PNG, WEBP, GIF')
+        if fmt in CONVERT_TO_PNG:
+            fmt = 'PNG'
+        elif fmt not in ALLOWED_IMAGE_FORMATS:
+            return _error('صيغة غير مدعومة. المسموح: JPG, PNG, WEBP, AVIF, GIF, BMP, TIFF, ICO')
 
         ext = ALLOWED_IMAGE_FORMATS[fmt]
         if fmt == 'GIF':
@@ -90,7 +94,7 @@ def upload_editor_image(request):
             image.thumbnail((MAX_EDITOR_IMAGE_SIDE, MAX_EDITOR_IMAGE_SIDE))
             from io import BytesIO
             buf = BytesIO()
-            save_kwargs = {'quality': 85, 'optimize': True} if fmt in ('JPEG', 'WEBP') else {'optimize': True}
+            save_kwargs = {'quality': 85, 'optimize': True} if fmt in ('JPEG', 'WEBP') else ({'quality': 70} if fmt == 'AVIF' else {'optimize': True})
             image.save(buf, format=fmt, **save_kwargs)
             data = buf.getvalue()
 

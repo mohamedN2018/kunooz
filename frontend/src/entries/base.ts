@@ -11,10 +11,12 @@ import { initCountdowns } from '@/ui/countdown';
 import { initMisc } from '@/ui/misc';
 import { initMotionPrefs } from '@/motion/prefs';
 import { initReveal } from '@/motion/reveal';
+import { initImageFallbacks } from '@/ui/images';
 
 ready(() => {
   document.documentElement.classList.add('kz-ready');   // يلغي failsafe إظهار المحتوى
   initTheme();
+  initImageFallbacks();
   initMotionPrefs();
   initHeader();
   initDrawer();
@@ -35,7 +37,7 @@ ready(() => {
   // المسرح ثلاثي الأبعاد: بعد load ووقت الخمول
   const scene = document.body.dataset.scene;
   if (scene) {
-    const boot = () => import('@/three/engine').then((m) => m.startStage(scene)).catch(() => undefined);
+    const boot = () => import('@/three/engine').then((m) => { m.watchStage(scene); return m.startStage(scene); }).catch(() => undefined);
     const later = () => {
       const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void };
       if (w.requestIdleCallback) w.requestIdleCallback(boot, { timeout: 2500 }); else window.setTimeout(boot, 400);

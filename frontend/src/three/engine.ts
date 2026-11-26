@@ -121,7 +121,7 @@ export async function startStage(name: string): Promise<void> {
   let raf = 0;
   let last = performance.now();
   let stopped = false;
-  let frames = 0, slow = 0;
+  let frames = 0, slow = 0, prev = performance.now();
 
   const frame = (now: number) => {
     if (stopped) return;
@@ -137,12 +137,13 @@ export async function startStage(name: string): Promise<void> {
     instance?.update(state);
     renderer.render(scene, camera);
 
-    // مراقب الأداء: كل ~90 إطاراً، إن كان المتوسط أبطأ من ~30fps نخفض الدقة، وإن لم يكفِ نوقف المشهد
-    frames++; if (dt > 0.034) slow++;
+    // مراقب الأداء: يخفض الدقة عند البطء ويرفعها عند التحسن. لا يوقف المشهد نهائياً أبداً
+    // (كان أي تقطيع مؤقت — تحميل صفحة/تبديل تبويب/تمرير ثقيل — يُخفي المشهد بلا رجعة).
+    const raw = (now - prev) / 1000; prev = now;
+    if (raw < 0.25) { frames++; if (raw > 0.034) slow++; }   // القفزات الكبيرة (تبويب مخفي/توقف) لا تُحسب
     if (frames >= 90) {
-      if (slow > 45) {
-        if (dprScale > 0.55) { dprScale -= 0.25; resize(); } else { stop(); host.classList.add('is-degraded'); }
-      }
+      if (slow > 45 && dprScale > 0.5) { dprScale = Math.max(0.5, dprScale - 0.25); resize(); }
+      else if (slow < 10 && dprScale < 1) { dprScale = Math.min(1, dprScale + 0.25); resize(); }
       frames = 0; slow = 0;
     }
   };
@@ -156,6 +157,8 @@ export async function startStage(name: string): Promise<void> {
     window.removeEventListener('resize', resize);
     window.removeEventListener('kz:theme', onTheme);
     document.removeEventListener('visibilitychange', onVisibility);
+    canvas.removeEventListener('webglcontextlost', onLost);
+    canvas.removeEventListener('webglcontextrestored', onRestored);
     unsubMotion();
     instance?.dispose();
     scene.traverse((o) => {
@@ -172,8 +175,13 @@ export async function startStage(name: string): Promise<void> {
 
   const onVisibility = () => {
     if (document.hidden) { cancelAnimationFrame(raf); }
-    else if (!stopped) { last = performance.now(); raf = requestAnimationFrame(frame); }
+    else if (!stopped) { last = prev = performance.now(); frames = slow = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
   };
+  // فقدان سياق WebGL (إعادة ضبط GPU، الموبايل في الخلفية): نوقف وننتظر الاستعادة ثم نعيد البناء
+  const onLost = (e: Event) => { e.preventDefault(); cancelAnimationFrame(raf); };
+  const onRestored = () => { stop(); void startStage(name); };
+  canvas.addEventListener('webglcontextlost', onLost);
+  canvas.addEventListener('webglcontextrestored', onRestored);
   const unsubMotion = onMotionChange((enabled) => { if (!enabled) stop(); });
 
   active = { stop };
@@ -200,4 +208,12 @@ export async function startStage(name: string): Promise<void> {
   // bfcache: التنظيف عند المغادرة وإعادة البدء عند الرجوع
   window.addEventListener('pagehide', () => stop(), { once: true });
   window.addEventListener('pageshow', (e) => { if ((e as PageTransitionEvent).persisted) void startStage(name); }, { once: true });
+}
+
+/** يعيد تشغيل المسرح عند إعادة تفعيل الحركة (زر «تشغيل الحركة») — كان الإيقاف نهائياً حتى إعادة التحميل. */
+let watching = false;
+export function watchStage(name: string): void {
+  if (watching) return;
+  watching = true;
+  onMotionChange((enabled) => { if (enabled && !active) void startStage(name); });
 }

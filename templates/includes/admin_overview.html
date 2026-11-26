@@ -1,0 +1,90 @@
+{% load ui %}{% comment %}
+نظرة عامة للطاقم (من core.staff_admin.staff_overview): مؤشرات حقيقية + «يحتاج انتباهك» + آخر النشاط.
+المعاملات من السياق: kpi، kpi_pending_comments، kpi_views_today، attention_*، recent_activity، site_timezone.
+{% endcomment %}
+<section aria-labelledby="kpi-title" class="space-y-3">
+    <h2 class="sr-only" id="kpi-title">المؤشرات الرئيسية</h2>
+    <ul class="kz-ov-kpis" role="list">
+        <li><a class="kz-card kz-ov-kpi" href="{% url 'staff_manage_posts' %}?status=published"><span class="kz-ov-kpi__icon" data-tone="success">{% icon "check-circle" %}</span><span><b class="kz-num">{{ kpi.published }}</b><small>منشور الآن</small></span></a></li>
+        <li><a class="kz-card kz-ov-kpi" href="{% url 'staff_schedule' %}"><span class="kz-ov-kpi__icon" data-tone="info">{% icon "calendar" %}</span><span><b class="kz-num">{{ kpi.scheduled }}</b><small>مجدول</small></span></a></li>
+        <li><a class="kz-card kz-ov-kpi" href="{% url 'review_queue' %}"><span class="kz-ov-kpi__icon" data-tone="warning">{% icon "hourglass" %}</span><span><b class="kz-num">{{ kpi.review }}</b><small>بانتظار المراجعة</small></span></a></li>
+        <li><a class="kz-card kz-ov-kpi" href="{% url 'staff_manage_posts' %}?status=draft"><span class="kz-ov-kpi__icon">{% icon "pen" %}</span><span><b class="kz-num">{{ kpi.draft }}</b><small>مسودة</small></span></a></li>
+        <li><a class="kz-card kz-ov-kpi" href="{% url 'control_comments' %}"><span class="kz-ov-kpi__icon" data-tone="danger">{% icon "message-plus" %}</span><span><b class="kz-num">{{ kpi_pending_comments }}</b><small>تعليق معلّق</small></span></a></li>
+        <li><a class="kz-card kz-ov-kpi" href="{% url 'analytics_dashboard' %}"><span class="kz-ov-kpi__icon" data-tone="info">{% icon "activity" %}</span><span><b class="kz-num">{{ kpi_views_today }}</b><small>مشاهدة اليوم</small></span></a></li>
+    </ul>
+    <p class="kz-ov-statusline text-sm text-muted">
+        الإجمالي <b class="kz-num text-ink">{{ kpi.all }}</b> ·
+        خاص <b class="kz-num text-ink">{{ kpi.private }}</b> ·
+        مؤرشف <b class="kz-num text-ink">{{ kpi.archived }}</b> ·
+        المنطقة الزمنية <span dir="ltr">{{ site_timezone }}</span>
+    </p>
+</section>
+
+<section aria-labelledby="attention-title" class="space-y-3">
+    <h2 class="text-lg font-extrabold flex items-center gap-2" id="attention-title">{% icon "bell" %}يحتاج انتباهك</h2>
+    <div class="kz-ov-attention">
+        <article class="kz-card kz-panel" aria-labelledby="att-review">
+            <div class="kz-panel__head">
+                <h3 class="kz-panel__title" id="att-review">{% icon "inbox" %}قائمة المراجعة <span class="kz-badge kz-badge-warning kz-num">{{ kpi.review }}</span></h3>
+                <a class="kz-btn kz-btn-ghost kz-btn-sm" href="{% url 'review_queue' %}">الكل {% icon "arrow-right" "kz-icon-dir" %}</a>
+            </div>
+            <ul class="kz-ov-list" role="list">
+                {% for p in attention_review %}
+                <li><a href="{% url 'post_preview' p.id %}"><span dir="auto" class="kz-ov-list__t">{{ p.title|truncatechars:60 }}</span><span class="kz-ov-list__m">{{ p.author_name }} · <span dir="ltr">{{ p.created_at|date:"m-d" }}</span></span></a></li>
+                {% empty %}<li class="kz-ov-list__empty">لا شيء بانتظار المراجعة</li>{% endfor %}
+            </ul>
+        </article>
+        <article class="kz-card kz-panel" aria-labelledby="att-sched">
+            <div class="kz-panel__head">
+                <h3 class="kz-panel__title" id="att-sched">{% icon "calendar" %}يُنشر خلال 7 أيام</h3>
+                <a class="kz-btn kz-btn-ghost kz-btn-sm" href="{% url 'staff_schedule' %}">التقويم {% icon "arrow-right" "kz-icon-dir" %}</a>
+            </div>
+            <ul class="kz-ov-list" role="list">
+                {% for p in attention_scheduled %}
+                <li data-section="{{ p.category.category_type }}"><a href="{% url 'post_preview' p.id %}"><span dir="auto" class="kz-ov-list__t">{{ p.title|truncatechars:60 }}</span><span class="kz-ov-list__m"><time dir="ltr" datetime="{{ p.publish_date|date:'c' }}">{{ p.publish_date|date:"D m-d H:i" }}</time></span></a></li>
+                {% empty %}<li class="kz-ov-list__empty">لا منشورات مجدولة هذا الأسبوع</li>{% endfor %}
+            </ul>
+        </article>
+        <article class="kz-card kz-panel" aria-labelledby="att-dead">
+            <div class="kz-panel__head">
+                <h3 class="kz-panel__title" id="att-dead">{% icon "timer" %}مواعيد تقديم هذا الأسبوع</h3>
+            </div>
+            <ul class="kz-ov-list" role="list">
+                {% for p in attention_deadlines %}
+                <li data-section="{{ p.category.category_type }}"><a href="{% url 'edit_post' p.id %}"><span dir="auto" class="kz-ov-list__t">{{ p.title|truncatechars:60 }}</span><span class="kz-ov-list__m"><span dir="ltr">{{ p.deadline|date:"Y-m-d" }}</span>{% if p.days_to_deadline == 0 %} · اليوم{% else %} · بعد {{ p.days_to_deadline }} يوم{% endif %}</span></a></li>
+                {% empty %}<li class="kz-ov-list__empty">لا مواعيد تقديم قريبة</li>{% endfor %}
+            </ul>
+        </article>
+        <article class="kz-card kz-panel" aria-labelledby="att-comments">
+            <div class="kz-panel__head">
+                <h3 class="kz-panel__title" id="att-comments">{% icon "message" %}تعليقات معلّقة <span class="kz-badge kz-badge-danger kz-num">{{ kpi_pending_comments }}</span></h3>
+                <a class="kz-btn kz-btn-ghost kz-btn-sm" href="{% url 'control_comments' %}">إدارة {% icon "arrow-right" "kz-icon-dir" %}</a>
+            </div>
+            <p class="kz-panel__body text-sm text-ink-2">{% if kpi_pending_comments %}يوجد {{ kpi_pending_comments }} تعليق بانتظار القبول أو الرفض.{% else %}كل التعليقات تمت مراجعتها.{% endif %}</p>
+        </article>
+    </div>
+</section>
+
+<section aria-labelledby="quick-title">
+    <h2 class="mb-3 text-lg font-extrabold" id="quick-title">إجراءات سريعة</h2>
+    <div class="kz-quick">
+        <a href="{% url 'create_post' %}">{% icon "plus" %}منشور جديد</a>
+        <a href="{% url 'staff_manage_posts' %}">{% icon "list" %}إدارة المنشورات</a>
+        <a href="{% url 'staff_schedule' %}">{% icon "calendar" %}جدولة النشر</a>
+        <a href="{% url 'review_queue' %}">{% icon "inbox" %}قائمة المراجعة</a>
+        <a href="{% url 'control_comments' %}">{% icon "message-plus" %}التعليقات</a>
+        <a href="{% url 'analytics_dashboard' %}">{% icon "chart" %}التحليلات</a>
+    </div>
+</section>
+
+<section class="kz-card kz-panel min-w-0" aria-labelledby="activity-title">
+    <div class="kz-panel__head">
+        <h2 class="kz-panel__title" id="activity-title">{% icon "history" %}آخر النشاط</h2>
+        <span class="kz-panel__sub">آخر المنشورات تعديلاً</span>
+    </div>
+    <ol class="kz-ov-list" role="list">
+        {% for p in recent_activity %}
+        <li><a href="{% url 'edit_post' p.id %}"><span dir="auto" class="kz-ov-list__t">{{ p.title|truncatechars:70 }}</span><span class="kz-ov-list__m">{{ p.get_status_display }} · {{ p.author_name }} · <time dir="ltr" datetime="{{ p.updated_at|date:'c' }}">{{ p.updated_at|date:"Y-m-d H:i" }}</time></span></a></li>
+        {% empty %}<li class="kz-ov-list__empty">لا نشاط بعد</li>{% endfor %}
+    </ol>
+</section>

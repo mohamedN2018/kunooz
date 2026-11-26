@@ -1292,6 +1292,7 @@ def content_dashboard(request):
         'posts_by_type': posts_by_type,
         'is_staff': user.is_staff,
         'is_superuser': user.is_superuser,
+        **(staff_overview(user) if user.is_staff else {}),
     })
 
 
@@ -1401,6 +1402,8 @@ def admin_dashboard(request):
     pending_qs = Comment.objects.filter(is_approved=False)
     if not user.is_staff:
         pending_qs = pending_qs.filter(post__author=user)
+    if user.is_staff:
+        admin_context.update(staff_overview(user))
     return render(request, template_name, {
         'pending_count': pending_qs.count(),
         'total_posts': total_posts,
@@ -1646,31 +1649,12 @@ def staff_dashboard(request):
         'is_staff': True,
         'total_views': total_views,
         'user': user,
+        **staff_overview(user),
     })
 
 
-@user_passes_test(lambda u: u.is_staff)
-def staff_manage_posts(request):
-    """إدارة المنشورات للـ Staff"""
-    posts = Post.objects.all().order_by('-created_at')
-
-    paginator = Paginator(posts.with_card_data(), 20)
-    page = request.GET.get('page', 1)
-    
-    try:
-        posts_page = paginator.page(page)
-    except PageNotAnInteger:
-        posts_page = paginator.page(1)
-    except EmptyPage:
-        posts_page = paginator.page(paginator.num_pages)
-    
-    return render(request, 'staff/manage_posts.html', {
-        'posts': posts_page,
-        'title': 'إدارة المنشورات',
-        'total_posts': posts.count(),
-        'published_posts': posts.filter(status='published').count(),
-        'draft_posts': posts.filter(status='draft').count(),
-    })
+# staff_manage_posts انتقلت إلى core/staff_admin.py (فلاتر + إجراءات جماعية)
+from .staff_admin import staff_manage_posts, staff_overview  # noqa: E402,F401
 
 
 # ======== وظائف إضافية ========

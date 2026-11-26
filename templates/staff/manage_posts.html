@@ -1,16 +1,158 @@
 {% extends "layouts/app.html" %}{% load ui %}
+{% comment %}
+إدارة المنشورات (staff). الفلاتر GET (status/section/category/author/q/sort/page) قابلة للمشاركة وتعمل بلا JS.
+JS (frontend/src/ui/post-admin.ts) يضيف: إرسال تلقائي للفلاتر، شريط تحديد جماعي، تغيير الحالة/الموعد AJAX مع تراجع عند الفشل.
+{% endcomment %}
 {% block title %}{{ title }} - كنوز{% endblock %}
 {% block app_title %}{{ title }}{% endblock %}
-{% block app_lead %}{{ total_posts }} منشور في الموقع{% endblock %}
-{% block app_actions %}<a href="{% url 'create_post' %}" class="kz-btn kz-btn-primary kz-btn-sm">{% icon "plus" %}منشور جديد</a>{% endblock %}
+{% block app_lead %}{{ counts.all }} منشور مطابق · التوقيت: <span dir="ltr">{{ site_timezone }}</span>{% endblock %}
+{% block app_actions %}
+<a href="{% url 'create_post' %}" class="kz-btn kz-btn-primary kz-btn-sm">{% icon "plus" %}منشور جديد</a>
+<a href="{% url 'staff_schedule' %}" class="kz-btn kz-btn-secondary kz-btn-sm">{% icon "calendar" %}التقويم</a>
+{% endblock %}
 {% block app_body %}
-<div class="kz-dash space-y-6">
-    <section aria-label="ملخص المنشورات" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {% include "components/stat_card.html" with label="الإجمالي" value=total_posts icon="file-text" %}
-        {% include "components/stat_card.html" with label="منشورة" value=published_posts icon="check-circle" %}
-        {% include "components/stat_card.html" with label="مسودات" value=draft_posts icon="pen" %}
-    </section>
-    {% include "includes/posts_table.html" with posts=posts show_author=True %}
+<div class="kz-dash space-y-4" data-post-admin>
+    <nav class="kz-pa-tabs" aria-label="تصفية حسب الحالة">
+        {% for key, label, n in tabs %}
+        <a href="{% qs status=key page='' %}" {% if f.status == key %}aria-current="page"{% endif %}>{{ label }} <span class="kz-pa-tabs__n kz-num">{{ n }}</span></a>
+        {% endfor %}
+    </nav>
+
+    <form method="get" class="kz-card kz-pa-filters" role="search" aria-label="تصفية المنشورات" data-post-filters>
+        {% if f.status %}<input type="hidden" name="status" value="{{ f.status }}">{% endif %}
+        <div class="kz-pa-filters__q">
+            <label class="kz-label" for="pf-q">بحث بالعنوان</label>
+            <div class="kz-field-icon">{% icon "search" %}<input class="kz-input" type="search" id="pf-q" name="q" value="{{ f.q }}" maxlength="100" placeholder="اكتب جزءاً من العنوان…" data-filter-search></div>
+        </div>
+        <div>
+            <label class="kz-label" for="pf-section">القسم</label>
+            <select class="kz-select" id="pf-section" name="section" data-filter-auto>
+                <option value="">كل الأقسام</option>
+                {% for v, l in sections %}<option value="{{ v }}" {% if f.section == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="kz-label" for="pf-category">الفئة</label>
+            <select class="kz-select" id="pf-category" name="category" data-filter-auto>
+                <option value="">كل الفئات</option>
+                {% for c in categories %}<option value="{{ c.id }}" {% if f.category == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="kz-label" for="pf-author">الكاتب</label>
+            <select class="kz-select" id="pf-author" name="author" data-filter-auto>
+                <option value="">كل الكتّاب</option>
+                {% for a in authors %}<option value="{{ a.id }}" {% if f.author == a.id %}selected{% endif %}>{{ a.get_full_name|default:a.username }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="kz-label" for="pf-sort">الترتيب</label>
+            <select class="kz-select" id="pf-sort" name="sort" data-filter-auto>
+                {% for v, l in sorts %}<option value="{{ v }}" {% if f.sort == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="kz-pa-filters__actions">
+            <button type="submit" class="kz-btn kz-btn-secondary kz-btn-sm" data-filter-submit>{% icon "filter" %}تطبيق</button>
+            {% if f.q or f.section or f.category or f.author or f.sort != 'newest' %}<a class="kz-btn kz-btn-ghost kz-btn-sm" href="{% url 'staff_manage_posts' %}{% if f.status %}?status={{ f.status }}{% endif %}">{% icon "close" %}مسح الفلاتر</a>{% endif %}
+        </div>
+    </form>
+
+    <form method="post" action="{% url 'staff_posts_bulk' %}" id="bulk-form" class="kz-card kz-pa-bulk" data-bulk-form aria-label="إجراءات جماعية">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <p class="kz-pa-bulk__count" aria-live="polite"><span data-bulk-count>0</span> محدد</p>
+        <label class="sr-only" for="bulk-action">الإجراء الجماعي</label>
+        <select class="kz-select" id="bulk-action" name="action" required>
+            <option value="">اختر إجراءً…</option>
+            {% for v, l in bulk_actions %}{% if v != 'publish' or can_publish %}<option value="{{ v }}">{{ l }}</option>{% endif %}{% endfor %}
+        </select>
+        <button type="submit" class="kz-btn kz-btn-primary kz-btn-sm" data-bulk-submit>{% icon "check" %}تطبيق على المحدد</button>
+    </form>
+
+    <template id="kz-status-badges">{% for k in badge_keys %}{% include "includes/status_badge.html" with key=k %}{% endfor %}</template>
+
+    <div class="kz-card kz-panel">
+        <div class="kz-table-wrap">
+            <table class="kz-table kz-table-dense kz-table-stack kz-pa-table">
+                <caption class="sr-only">المنشورات — الصفحة {{ posts.number }} من {{ posts.paginator.num_pages }}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="kz-pa-sel"><label class="kz-pa-hit"><input type="checkbox" class="kz-check" data-select-all aria-label="تحديد كل منشورات الصفحة"></label></th>
+                        <th scope="col">المنشور</th>
+                        <th scope="col">الحالة</th>
+                        <th scope="col">موعد النشر</th>
+                        <th scope="col">المشاهدات</th>
+                        <th scope="col"><span class="sr-only">إجراءات</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for post in posts %}
+                    <tr data-post-row="{{ post.id }}" data-status-key="{{ post.status_key }}" data-section="{{ post.category.category_type }}">
+                        <td class="kz-pa-sel" data-label="تحديد"><label class="kz-pa-hit"><input type="checkbox" class="kz-check" form="bulk-form" name="post_ids" value="{{ post.id }}" data-select-item aria-label="تحديد «{{ post.title|truncatechars:40 }}»"></label></td>
+                        <td class="kz-title-cell" data-label="المنشور">
+                            <a class="kz-pa-title" href="{% url 'edit_post' post.id %}" dir="auto">{{ post.title|truncatechars:80 }}</a>
+                            <span class="kz-pa-meta"><span class="kz-badge kz-badge-section">{{ post.category.name }}</span><span dir="auto">{{ post.author_name }}</span><span dir="ltr">{{ post.created_at|date:"Y-m-d" }}</span></span>
+                        </td>
+                        <td data-label="الحالة">
+                            <div class="kz-pa-status">
+                                <span data-status-slot>{% include "includes/status_badge.html" with key=post.status_key %}</span>
+                                <form method="post" action="{% url 'staff_post_status' post.id %}" data-quick-status>
+                                    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <label class="sr-only" for="st-{{ post.id }}">تغيير حالة «{{ post.title|truncatechars:40 }}»</label>
+                                    <select class="kz-select kz-pa-mini" id="st-{{ post.id }}" name="status">
+                                        {% for v, l in statuses %}<option value="{{ v }}" {% if post.status == v %}selected{% endif %} {% if v == 'published' and not can_publish %}disabled{% endif %}>{{ l }}</option>{% endfor %}
+                                    </select>
+                                    <noscript><button type="submit" class="kz-btn kz-btn-secondary kz-btn-sm">حفظ</button></noscript>
+                                </form>
+                            </div>
+                        </td>
+                        <td data-label="موعد النشر">
+                            <div class="kz-pa-when">
+                                <time class="kz-num" dir="ltr" data-when-display {% if post.publish_date %}datetime="{{ post.publish_date|date:'c' }}"{% endif %}>{% if post.publish_date %}{{ post.publish_date|date:"Y-m-d H:i" }}{% else %}—{% endif %}</time>
+                                <details class="kz-pa-pop">
+                                    <summary class="kz-btn kz-btn-ghost kz-btn-sm" aria-label="تغيير موعد «{{ post.title|truncatechars:40 }}»">{% icon "calendar" %}<span class="max-md:sr-only">تغيير</span></summary>
+                                    <form method="post" action="{% url 'staff_post_schedule' post.id %}" class="kz-card kz-pa-pop__body" data-reschedule>
+                                        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        <label class="kz-label" for="pd-{{ post.id }}">موعد النشر <span class="text-muted" dir="ltr">({{ site_timezone }})</span></label>
+                                        <input class="kz-input" type="datetime-local" id="pd-{{ post.id }}" name="publish_date" min="{{ now_local }}" value="{% if post.publish_date %}{{ post.publish_date|date:'Y-m-d\TH:i' }}{% endif %}" required>
+                                        <p class="kz-help">موعد في المستقبل. المنشور «منشور» يصبح مجدولاً ويظهر تلقائياً في موعده.</p>
+                                        <button type="submit" class="kz-btn kz-btn-primary kz-btn-sm">{% icon "save" %}حفظ الموعد</button>
+                                    </form>
+                                </details>
+                            </div>
+                        </td>
+                        <td data-label="المشاهدات" class="kz-num">{{ post.views }}</td>
+                        <td class="kz-actions">
+                            <div class="kz-pa-actions">
+                                {% if post.status_key == 'published' %}
+                                <a href="{% url 'post_detail' post.slug %}" class="kz-btn kz-btn-ghost kz-btn-sm kz-btn-icon" target="_blank" rel="noopener" aria-label="عرض «{{ post.title|truncatechars:30 }}» في الموقع" title="عرض">{% icon "external" %}</a>
+                                {% else %}
+                                <a href="{% url 'post_preview' post.id %}" class="kz-btn kz-btn-ghost kz-btn-sm kz-btn-icon" target="_blank" rel="noopener" aria-label="معاينة «{{ post.title|truncatechars:30 }}»" title="معاينة">{% icon "eye" %}</a>
+                                {% endif %}
+                                <a href="{% url 'edit_post' post.id %}" class="kz-btn kz-btn-secondary kz-btn-sm kz-btn-icon" aria-label="تعديل «{{ post.title|truncatechars:30 }}»" title="تعديل">{% icon "edit" %}</a>
+                                <form method="post" action="{% url 'staff_post_status' post.id %}" data-row-toggle>
+                                    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    {% if post.status == 'published' %}
+                                    <button type="submit" name="status" value="draft" class="kz-btn kz-btn-ghost kz-btn-sm kz-btn-icon" aria-label="إلغاء نشر «{{ post.title|truncatechars:30 }}»" title="إلغاء النشر">{% icon "eye-off" %}</button>
+                                    {% elif can_publish %}
+                                    <button type="submit" name="status" value="published" class="kz-btn kz-btn-ghost kz-btn-sm kz-btn-icon" aria-label="نشر «{{ post.title|truncatechars:30 }}»" title="نشر">{% icon "send" %}</button>
+                                    {% endif %}
+                                </form>
+                                <form method="post" action="{% url 'staff_posts_bulk' %}" data-row-delete data-confirm="حذف «{{ post.title|truncatechars:40 }}» نهائياً؟ لا يمكن التراجع.">
+                                    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <input type="hidden" name="action" value="delete"><input type="hidden" name="post_ids" value="{{ post.id }}">
+                                    <button type="submit" class="kz-btn kz-btn-danger kz-btn-sm kz-btn-icon" aria-label="حذف «{{ post.title|truncatechars:30 }}»" title="حذف">{% icon "trash" %}</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6">لا توجد منشورات تطابق الفلاتر</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
     {% include "components/pagination.html" with page_obj=posts %}
 </div>
 {% endblock %}

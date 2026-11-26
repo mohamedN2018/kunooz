@@ -11,6 +11,7 @@
 {% endblock %}
 {% block app_body %}
 <div class="kz-dash space-y-6">
+    {% if kpi %}{% include "includes/admin_overview.html" %}{% else %}
     <section aria-label="الأرقام الرئيسية" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {% include "components/stat_card.html" with label="إجمالي المنشورات" value=total_posts icon="file-text" count=True %}
         {% include "components/stat_card.html" with label="منشورة" value=published_posts icon="check-circle" count=True %}
@@ -18,6 +19,7 @@
         {% include "components/stat_card.html" with label="تعليقات بانتظار المراجعة" value=pending_count icon="message-plus" count=True %}
         {% include "components/stat_card.html" with label="إجمالي المشاهدات" value=total_views icon="eye" count=True %}
     </section>
+    {% endif %}
 
     {% if posts_by_type %}
     <section class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="المنشورات حسب القسم">

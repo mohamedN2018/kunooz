@@ -2,6 +2,9 @@
 import { $$, csrfToken, on } from '@/ui/dom';
 import { toast } from '@/ui/toast';
 import { initSideScroll } from '@/ui/side-scroll';
+import { initPostAdmin } from '@/ui/post-admin';
+import { initSchedule } from '@/ui/schedule';
+import '../styles/staff-admin.css';
 
 function initSelectAll(): void {
   $$<HTMLInputElement>('[data-select-all]').forEach((master) => {
@@ -40,3 +43,5 @@ function initAjaxActions(): void {
 initSelectAll();
 initAjaxActions();
 initSideScroll();
+initPostAdmin();
+initSchedule();

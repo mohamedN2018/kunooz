@@ -1,0 +1,118 @@
+{% extends "layouts/app.html" %}{% load ui %}
+{% comment %}
+تقويم الجدولة (core.staff_admin.schedule_view). شبكة شهرية (≥768px) + قائمة الشهر (دائماً، وهي الوحيدة على الموبايل).
+السحب والإفلات ونافذة «نقل» (dialog) في frontend/src/ui/schedule.ts. بلا JS: نموذج تغيير الموعد في القائمة يعمل مباشرة.
+{% endcomment %}
+{% block title %}{{ title }} - كنوز{% endblock %}
+{% block app_title %}{{ title }}{% endblock %}
+{% block app_lead %}المنشورات المجدولة ومواعيد التقديم · كل الأوقات بتوقيت <b dir="ltr">{{ site_timezone }}</b>{% endblock %}
+{% block app_actions %}
+<a href="{% url 'staff_manage_posts' %}?status=scheduled" class="kz-btn kz-btn-secondary kz-btn-sm">{% icon "list" %}المجدولة ({{ upcoming_total }})</a>
+<a href="{% url 'create_post' %}" class="kz-btn kz-btn-primary kz-btn-sm">{% icon "plus" %}منشور جديد</a>
+{% endblock %}
+{% block app_body %}
+<div class="kz-dash space-y-4" data-schedule data-now="{{ now_local }}">
+    <div class="kz-card kz-cal-bar">
+        <nav class="kz-cal-nav" aria-label="التنقل بين الأشهر">
+            <a class="kz-btn kz-btn-secondary kz-btn-sm kz-btn-icon" href="?month={{ prev_month }}" aria-label="الشهر السابق" rel="prev">{% icon "chevron-right" %}</a>
+            <h2 class="kz-cal-title" aria-live="polite">{{ month_label }}</h2>
+            <a class="kz-btn kz-btn-secondary kz-btn-sm kz-btn-icon" href="?month={{ next_month }}" aria-label="الشهر التالي" rel="next">{% icon "chevron-left" %}</a>
+            {% if month_value != this_month %}<a class="kz-btn kz-btn-ghost kz-btn-sm" href="?month={{ this_month }}">اليوم</a>{% endif %}
+        </nav>
+        <form method="get" class="kz-cal-jump">
+            <label class="sr-only" for="cal-month">اختر شهراً</label>
+            <input class="kz-input" type="month" id="cal-month" name="month" value="{{ month_value }}" data-filter-auto>
+            <button type="submit" class="kz-btn kz-btn-ghost kz-btn-sm">انتقال</button>
+        </form>
+        <p class="kz-cal-legend text-sm text-muted">
+            <span><i class="kz-cal-dot"></i>{{ scheduled_count }} مجدول</span>
+            <span><i class="kz-cal-dot is-deadline"></i>{{ deadline_count }} موعد تقديم</span>
+            <span class="kz-cal-hint">اسحب منشوراً إلى يوم آخر لتغيير موعده (يبقى وقت اليوم نفسه)، أو استخدم زر «نقل».</span>
+        </p>
+    </div>
+
+    <div class="kz-card kz-cal-wrap">
+        <table class="kz-cal" aria-label="تقويم {{ month_label }}">
+            <thead><tr>{% for w in weekdays %}<th scope="col">{{ w }}</th>{% endfor %}</tr></thead>
+            <tbody>
+                {% for cell in cells %}{% if forloop.counter0|divisibleby:7 %}<tr>{% endif %}
+                <td class="kz-cal-day{% if not cell.in_month %} is-out{% endif %}{% if cell.is_today %} is-today{% endif %}{% if cell.is_past %} is-past{% endif %}" data-day="{{ cell.date|date:'Y-m-d' }}" {% if cell.is_today %}aria-current="date"{% endif %}>
+                    <span class="kz-cal-num kz-num"><span class="sr-only">{{ cell.date|date:"l" }} </span>{{ cell.date|date:"j" }}</span>
+                    <ul class="kz-cal-items" role="list" data-day-list>
+                        {% for p in cell.posts %}
+                        <li class="kz-cal-ev" data-section="{{ p.category.category_type }}" data-event="{{ p.id }}" data-url="{% url 'staff_post_schedule' p.id %}" data-when="{{ p.local_publish|date:'Y-m-d\TH:i' }}" data-title="{{ p.title|truncatechars:80 }}" draggable="true">
+                            <a href="{% url 'post_preview' p.id %}" class="kz-cal-ev__t" dir="auto"><time class="kz-num" dir="ltr" data-ev-time>{{ p.local_publish|date:"H:i" }}</time> {{ p.title|truncatechars:40 }}</a>
+                            <button type="button" class="kz-cal-ev__move" data-move aria-label="نقل «{{ p.title|truncatechars:40 }}» إلى موعد آخر" title="نقل">{% icon "calendar" %}</button>
+                        </li>
+                        {% endfor %}
+                        {% for p in cell.deadlines %}
+                        <li class="kz-cal-ev is-deadline" data-section="{{ p.category.category_type }}">
+                            <a href="{% url 'edit_post' p.id %}" class="kz-cal-ev__t" dir="auto">{% icon "timer" %}<span class="sr-only">آخر موعد تقديم: </span>{{ p.title|truncatechars:40 }}</a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </td>
+                {% if forloop.counter|divisibleby:7 %}</tr>{% endif %}{% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <section class="kz-card kz-panel" aria-labelledby="agenda-title">
+        <div class="kz-panel__head"><h2 class="kz-panel__title" id="agenda-title">{% icon "list" %}قائمة {{ month_label }}</h2></div>
+        {% if agenda %}
+        <ol class="kz-agenda" role="list">
+            {% for cell in agenda %}
+            <li class="kz-agenda__day{% if cell.is_today %} is-today{% endif %}">
+                <h3 class="kz-agenda__date"><time datetime="{{ cell.date|date:'Y-m-d' }}">{{ cell.date|date:"l j F" }}</time>{% if cell.is_today %} <span class="kz-badge kz-badge-info">اليوم</span>{% endif %}</h3>
+                <ul role="list" class="space-y-2">
+                    {% for p in cell.posts %}
+                    <li class="kz-agenda__item" data-section="{{ p.category.category_type }}" data-agenda-event="{{ p.id }}">
+                        <div class="min-w-0">
+                            <a href="{% url 'post_preview' p.id %}" class="font-bold" dir="auto">{{ p.title|truncatechars:70 }}</a>
+                            <p class="text-sm text-muted"><span class="kz-badge kz-badge-section">{{ p.category.name }}</span> يُنشر <time class="kz-num" dir="ltr" data-agenda-when>{{ p.local_publish|date:"Y-m-d H:i" }}</time></p>
+                        </div>
+                        <details class="kz-pa-pop">
+                            <summary class="kz-btn kz-btn-secondary kz-btn-sm">{% icon "calendar" %}تغيير الموعد</summary>
+                            <form method="post" action="{% url 'staff_post_schedule' p.id %}" class="kz-card kz-pa-pop__body" data-reschedule>
+                                {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <label class="kz-label" for="ag-{{ p.id }}">الموعد الجديد <span class="text-muted" dir="ltr">({{ site_timezone }})</span></label>
+                                <input class="kz-input" type="datetime-local" id="ag-{{ p.id }}" name="publish_date" min="{{ now_local }}" value="{{ p.local_publish|date:'Y-m-d\TH:i' }}" required>
+                                <button type="submit" class="kz-btn kz-btn-primary kz-btn-sm">{% icon "save" %}حفظ</button>
+                            </form>
+                        </details>
+                    </li>
+                    {% endfor %}
+                    {% for p in cell.deadlines %}
+                    <li class="kz-agenda__item is-deadline" data-section="{{ p.category.category_type }}">
+                        <div class="min-w-0">
+                            <a href="{% url 'edit_post' p.id %}" class="font-bold" dir="auto">{{ p.title|truncatechars:70 }}</a>
+                            <p class="text-sm text-muted">{% icon "timer" %} آخر موعد للتقديم · {{ p.get_status_display }}</p>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </li>
+            {% endfor %}
+        </ol>
+        {% else %}
+        {% include "components/empty_state.html" with title="لا شيء مجدول هذا الشهر" text="المنشورات بحالة «منشور» وتاريخ نشر مستقبلي تظهر هنا، وكذلك مواعيد التقديم." icon="calendar" %}
+        {% endif %}
+    </section>
+
+    <dialog class="kz-card kz-dialog" id="kz-move-dialog" aria-labelledby="move-title">
+        <form method="post" class="space-y-3" data-move-form>
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <h2 class="text-lg font-extrabold" id="move-title">نقل الموعد</h2>
+            <p class="text-sm text-ink-2" dir="auto" data-move-name></p>
+            <div>
+                <label class="kz-label" for="move-when">الموعد الجديد <span class="text-muted" dir="ltr">({{ site_timezone }})</span></label>
+                <input class="kz-input" type="datetime-local" id="move-when" name="publish_date" min="{{ now_local }}" required>
+            </div>
+            <div class="flex flex-wrap justify-end gap-2">
+                <button type="button" class="kz-btn kz-btn-ghost kz-btn-sm" data-move-cancel>إلغاء</button>
+                <button type="submit" class="kz-btn kz-btn-primary kz-btn-sm">{% icon "save" %}حفظ الموعد</button>
+            </div>
+        </form>
+    </dialog>
+</div>
+{% endblock %}
