@@ -1,0 +1,21 @@
+{% load ui %}{% comment %}أزرار القارئ: أعجبني + حفظ. تعمل بدون JS (نموذج POST)، و reactions.ts يحوّلها إلى AJAX.
+المعاملات: post، state ({saved, liked, likes}).{% endcomment %}
+<div class="kz-reactions" role="group" aria-label="تفاعل مع المنشور">
+    {% if user.is_authenticated %}
+    <form method="post" action="{% url 'toggle_reaction' post.id 'like' %}" data-reaction>
+        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="kz-react kz-react--like" aria-pressed="{% if state.liked %}true{% else %}false{% endif %}">
+            {% icon "heart" %}<span>أعجبني</span><span class="kz-num" data-count>{{ state.likes }}</span>
+        </button>
+    </form>
+    <form method="post" action="{% url 'toggle_reaction' post.id 'save' %}" data-reaction>
+        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="kz-react kz-react--save" aria-pressed="{% if state.saved %}true{% else %}false{% endif %}" data-on-text="محفوظ" data-off-text="حفظ">
+            {% icon "bookmark" %}<span data-label>{% if state.saved %}محفوظ{% else %}حفظ{% endif %}</span>
+        </button>
+    </form>
+    {% else %}
+    <a class="kz-react kz-react--like" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% icon "heart" %}<span>أعجبني</span><span class="kz-num">{{ state.likes }}</span></a>
+    <a class="kz-react kz-react--save" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% icon "bookmark" %}<span>حفظ</span></a>
+    {% endif %}
+</div>

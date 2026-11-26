@@ -30,6 +30,23 @@
     {% include "includes/posts_table.html" with posts=posts show_author=False %}
 </section>
 {% else %}
+<section aria-label="مكتبتك" class="grid grid-cols-2 gap-4">
+    {% include "components/stat_card.html" with label="محفوظات" value=saved_count icon="bookmark" section="courses" count=True %}
+    {% include "components/stat_card.html" with label="أعجبني" value=liked_count icon="heart" section="grants" count=True %}
+</section>
+{% if recent_saved %}
+<section aria-labelledby="saved-title" class="space-y-3">
+    <div class="flex items-center justify-between gap-3">
+        <h2 id="saved-title" class="text-xl font-extrabold">آخر ما حفظته</h2>
+        <a href="{% url 'saved_posts' %}" class="inline-flex items-center gap-1.5 whitespace-nowrap text-brand font-bold text-sm hover:underline min-h-10">مكتبتي {% icon "arrow-right" "kz-icon-dir" %}</a>
+    </div>
+    <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
+        {% for post in recent_saved %}{% include "components/post_card.html" with post=post index=forloop.counter0 %}{% endfor %}
+    </div>
+</section>
+{% else %}
+<p class="kz-card kz-card-pad text-muted flex items-center gap-2">{% icon "bookmark" %}اضغط «حفظ» أو «أعجبني» في أي منشور ليظهر في <a href="{% url 'saved_posts' %}" class="text-brand font-bold hover:underline">مكتبتك</a>.</p>
+{% endif %}
 <section aria-labelledby="explore-title" class="space-y-4">
     <h2 id="explore-title" class="text-xl font-extrabold">ابدأ رحلتك</h2>
     <div class="grid sm:grid-cols-2 gap-4">

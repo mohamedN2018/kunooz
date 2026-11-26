@@ -142,6 +142,7 @@
 
                 <section class="kz-card kz-card-pad flex flex-wrap items-center justify-between gap-4" aria-labelledby="share-title">
                     <h2 id="share-title" class="text-lg font-extrabold flex items-center gap-2">{% icon "share" %}أعجبك ما قرأت؟</h2>
+                    {% if not is_preview %}{% include "components/reactions.html" with post=post state=reaction %}{% endif %}
                     {% include "components/share.html" with url=share_url title=post.title %}
                 </section>
 

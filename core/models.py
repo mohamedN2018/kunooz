@@ -724,3 +724,34 @@ def create_user_profile(sender, instance, created, **kwargs):
 def save_user_profile(sender, instance, **kwargs):
     if hasattr(instance, 'profile'):
         instance.profile.save()
+
+class SavedPost(models.Model):
+    """منشور حفظه القارئ ليرجع إليه (قائمة «المحفوظات»)."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='saved_posts', verbose_name='المستخدم')
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='saved_by', verbose_name='المنشور')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاريخ الحفظ')
+
+    class Meta:
+        verbose_name = 'منشور محفوظ'
+        verbose_name_plural = 'المنشورات المحفوظة'
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=['user', 'post'], name='unique_saved_post')]
+
+    def __str__(self):
+        return f'{self.user} ← {self.post}'
+
+
+class PostLike(models.Model):
+    """إعجاب القارئ بمنشور (يظهر عدده على المنشور وفي قائمة «أعجبني»)."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='liked_posts', verbose_name='المستخدم')
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='likes', verbose_name='المنشور')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='تاريخ الإعجاب')
+
+    class Meta:
+        verbose_name = 'إعجاب'
+        verbose_name_plural = 'الإعجابات'
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=['user', 'post'], name='unique_post_like')]
+
+    def __str__(self):
+        return f'{self.user} ♥ {self.post}'

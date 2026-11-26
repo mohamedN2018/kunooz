@@ -2,6 +2,7 @@ from django.urls import path, include
 from django.contrib.auth import views as auth_views
 from . import views
 from . import staff_admin
+from . import reader
 from .editor import upload_editor_image
 
 urlpatterns = [
@@ -12,6 +13,8 @@ urlpatterns = [
     path('grants/', views.grants, name='grants'),
     path('books/', views.books, name='books'),
     path('post/<str:slug>/', views.post_detail, name='post_detail'),
+    path('post/<int:id>/<str:kind>/toggle/', reader.toggle_reaction, name='toggle_reaction'),
+    path('saved/', reader.saved_posts, name='saved_posts'),
     
     # البحث
     path('search/', views.search, name='search'),

@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}{% load ui %}
+{% block title %}{% if tab == 'liked' %}ما أعجبني{% else %}المحفوظات{% endif %} - كنوز{% endblock %}
+{% block app_title %}مكتبتي{% endblock %}
+{% block app_lead %}ما حفظته لتعود إليه وما أعجبك من محتوى كنوز{% endblock %}
+
+{% block app_body %}
+<nav class="flex flex-wrap gap-2" aria-label="تصفية المكتبة">
+    <a href="?tab=saved" class="kz-chip" {% if tab == 'saved' %}aria-current="true"{% endif %}>{% icon "bookmark" %}المحفوظات<span class="kz-num text-muted">{{ saved_count }}</span></a>
+    <a href="?tab=liked" class="kz-chip" {% if tab == 'liked' %}aria-current="true"{% endif %}>{% icon "heart" %}أعجبني<span class="kz-num text-muted">{{ liked_count }}</span></a>
+</nav>
+
+{% url 'home' as home_url %}
+{% if posts %}
+<div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
+    {% for post in posts %}
+    {% include "components/post_card.html" with post=post index=forloop.counter0 show_author=True %}
+    {% endfor %}
+</div>
+{% include "components/pagination.html" with page_obj=page_obj %}
+{% elif tab == 'liked' %}
+{% include "components/empty_state.html" with title="لم يعجبك شيء بعد" text="اضغط زر «أعجبني» في أي منشور ليظهر هنا." icon="heart" cta_url=home_url cta_label="تصفح المحتوى" %}
+{% else %}
+{% include "components/empty_state.html" with title="لا توجد محفوظات بعد" text="اضغط «حفظ» في أي منشور لتجده هنا لاحقاً." icon="bookmark" cta_url=home_url cta_label="تصفح المحتوى" %}
+{% endif %}
+{% endblock %}

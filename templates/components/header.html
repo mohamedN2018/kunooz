@@ -37,9 +37,12 @@
                 <div id="kz-user-menu" class="kz-pop" role="menu">
                     <a href="{% url 'dashboard' %}" role="menuitem">{% icon "dashboard" %}لوحتي</a>
                     <a href="{% url 'profile' %}" role="menuitem">{% icon "user" %}الملف الشخصي</a>
-                    <a href="{% url 'my_posts' %}" role="menuitem">{% icon "file-text" %}منشوراتي</a>
-                    {% if user.is_staff or user.profile.is_content_editor %}<a href="{% url 'create_post' %}" role="menuitem">{% icon "plus" %}منشور جديد</a>{% endif %}
-                    {% if user.is_staff or user.profile.is_content_editor %}<a href="{% url 'control_dashboard' %}" role="menuitem">{% icon "settings" %}لوحة الإدارة</a>{% endif %}
+                    <a href="{% url 'saved_posts' %}" role="menuitem">{% icon "bookmark" %}مكتبتي</a>
+                    {% if user.is_staff or user.profile.is_content_editor %}<a href="{% url 'my_posts' %}" role="menuitem">{% icon "file-text" %}منشوراتي</a>
+                    <a href="{% url 'create_post' %}" role="menuitem">{% icon "plus" %}منشور جديد</a>{% endif %}
+                    {% if user.is_superuser %}<a href="{% url 'control_dashboard' %}" role="menuitem">{% icon "settings" %}لوحة الإدارة</a>
+                    {% elif user.is_staff %}<a href="{% url 'staff_dashboard' %}" role="menuitem">{% icon "settings" %}لوحة الطاقم</a>
+                    {% elif user.profile.is_content_editor %}<a href="{% url 'content_dashboard' %}" role="menuitem">{% icon "layers" %}لوحة المحتوى</a>{% endif %}
                     {% if user.is_staff %}<a href="{% url 'analytics_dashboard' %}" role="menuitem">{% icon "chart" %}التحليلات</a>{% endif %}
                     {% if user.is_staff %}<a href="{% url 'admin:index' %}" role="menuitem">{% icon "shield" %}لوحة Django</a>{% endif %}
                     <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" role="menuitem" class="text-danger">{% icon "logout" %}تسجيل الخروج</button></form>

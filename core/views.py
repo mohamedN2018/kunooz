@@ -36,6 +36,10 @@ from datetime import datetime
 logger = logging.getLogger(__name__)
 
 # ======== دوال المساعدة ========
+from .reader import reaction_state  # noqa: E402
+from .models import PostLike, SavedPost  # noqa: E402
+
+
 def is_content_editor(user):
     """التحقق من أن المستخدم محرر محتوى"""
     return user.is_authenticated and (
@@ -537,6 +541,7 @@ def post_detail(request, slug):
         'comment_form': comment_form,
         'similar_posts': similar_posts,
         'comments_enabled': comments_enabled,
+        'reaction': reaction_state(request.user, post),
     })
 
 
@@ -1207,10 +1212,19 @@ def dashboard(request):
         'comments_total': Comment.objects.filter(post__author=user).count(),
         'total_views': total_views,
         'is_editor': is_content_editor(user),
+        'saved_count': SavedPost.objects.filter(user=user, post__in=Post.objects.live()).count(),
+        'liked_count': PostLike.objects.filter(user=user, post__in=Post.objects.live()).count(),
+        'recent_saved': Post.objects.live().filter(saved_by__user=user).with_card_data().order_by('-saved_by__created_at')[:3],
     })
 
 
+def can_view_my_posts(user):
+    # محرر، أو كاتب قديم له منشورات (قبل قصر النشر على المحررين) يرى منشوراته فقط
+    return is_content_editor(user) or (user.is_authenticated and Post.objects.filter(author=user).exists())
+
+
 @login_required
+@user_passes_test(can_view_my_posts)
 def my_posts(request):
     """صفحة منشورات المستخدم الشخصية"""
     posts = Post.objects.filter(author=request.user).order_by('-created_at')

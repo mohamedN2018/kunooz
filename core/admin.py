@@ -279,3 +279,21 @@ admin.site.register(Comment, CommentAdmin)
 admin.site.site_header = 'إدارة كنوز'
 admin.site.site_title = 'إدارة كنوز'
 admin.site.index_title = 'مرحبا بك في لوحة التحكم'
+
+from .models import PostLike, SavedPost  # noqa: E402
+
+
+@admin.register(SavedPost)
+class SavedPostAdmin(admin.ModelAdmin):
+    list_display = ('user', 'post', 'created_at')
+    search_fields = ('user__username', 'post__title')
+    raw_id_fields = ('user', 'post')
+    list_select_related = ('user', 'post')
+
+
+@admin.register(PostLike)
+class PostLikeAdmin(admin.ModelAdmin):
+    list_display = ('user', 'post', 'created_at')
+    search_fields = ('user__username', 'post__title')
+    raw_id_fields = ('user', 'post')
+    list_select_related = ('user', 'post')

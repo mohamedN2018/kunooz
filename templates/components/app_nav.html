@@ -2,7 +2,8 @@
 <nav aria-label="اللوحة">
     <h2>حسابي</h2>
     <a href="{% url 'dashboard' %}" {% if page == 'dashboard' %}aria-current="page"{% endif %}>{% icon "dashboard" %}لوحتي</a>
-    <a href="{% url 'my_posts' %}" {% if page == 'my_posts' %}aria-current="page"{% endif %}>{% icon "file-text" %}منشوراتي</a>
+    <a href="{% url 'saved_posts' %}" {% if page == 'saved_posts' %}aria-current="page"{% endif %}>{% icon "bookmark" %}مكتبتي</a>
+    {% if user.is_staff or user.profile.is_content_editor %}<a href="{% url 'my_posts' %}" {% if page == 'my_posts' %}aria-current="page"{% endif %}>{% icon "file-text" %}منشوراتي</a>{% endif %}
     <a href="{% url 'profile' %}" {% if page == 'profile' %}aria-current="page"{% endif %}>{% icon "user" %}الملف الشخصي</a>
 
     {% if user.is_staff or user.profile.is_content_editor %}

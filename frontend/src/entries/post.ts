@@ -1,3 +1,4 @@
+import { initReactions } from '@/ui/reactions';
 // صفحة المقال: جدول محتويات من h2/h3 + شريط تقدم القراءة + تمييز العنوان الحالي
 import { $, $$ } from '@/ui/dom';
 
@@ -80,3 +81,5 @@ function initFontSize(): void {
   apply();
 }
 initFontSize();
+
+initReactions();

@@ -684,3 +684,29 @@ html.no-motion #kz-stage canvas { display: none; }
   img.is-broken { visibility: hidden; }
   .has-broken-img { background: linear-gradient(135deg, color-mix(in srgb, var(--c, var(--kz-brand)) 22%, var(--kz-raised)), var(--kz-raised)); }
 }
+
+/* حوار البحث: مثبّت أعلى الشاشة (لا يقفز مع ظهور النتائج، ولا تغطيه لوحة مفاتيح الموبايل)،
+   بلا زر المسح الأصلي للمتصفح (كان يظهر زرّا × مكررين)، والنتائج قابلة للتمرير داخله */
+@layer components {
+  dialog#kz-search-dialog { margin-block: min(10vh, 5rem) auto; max-block-size: calc(100dvh - min(10vh, 5rem) - 1rem); display: none; flex-direction: column; }
+  dialog#kz-search-dialog[open] { display: flex; }
+  dialog#kz-search-dialog > form { display: flex; flex-direction: column; min-block-size: 0; }
+  dialog#kz-search-dialog .kz-search-results { overflow-y: auto; overscroll-behavior: contain; }
+  #kz-search-input::-webkit-search-cancel-button, #kz-search-input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+  @media (max-width: 639.98px) {
+    dialog#kz-search-dialog { inline-size: calc(100vw - 1rem); margin-block-start: .5rem; border-radius: 1rem; }
+  }
+}
+
+/* أزرار القارئ: أعجبني / حفظ */
+@layer components {
+  .kz-reactions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .kz-reactions form { display: contents; }
+  .kz-react { display: inline-flex; align-items: center; gap: .45rem; min-block-size: 2.75rem; padding-inline: 1rem; border-radius: 999px; border: 1px solid var(--kz-line); background: var(--kz-surface); color: var(--kz-ink-2); font-weight: 700; transition: all var(--dur-2) var(--ease); }
+  .kz-react:hover { border-color: var(--kz-brand); color: var(--kz-ink); }
+  .kz-react .kz-num { font-size: .85rem; color: inherit; opacity: .8; }
+  .kz-react--like[aria-pressed="true"] { border-color: color-mix(in srgb, var(--kz-danger) 55%, transparent); background: color-mix(in srgb, var(--kz-danger) 12%, var(--kz-surface)); color: var(--kz-danger); }
+  .kz-react--save[aria-pressed="true"] { border-color: var(--kz-brand); background: color-mix(in srgb, var(--kz-brand) 14%, var(--kz-surface)); color: var(--kz-brand); }
+  .kz-react[aria-pressed="true"] svg { fill: currentColor; }
+  .kz-react:disabled { opacity: .7; }
+}
