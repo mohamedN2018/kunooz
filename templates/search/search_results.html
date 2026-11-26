@@ -22,7 +22,7 @@
         {% endif %}
 
         {# ===== نموذج البحث ===== #}
-        <form action="{% url 'search' %}" method="get" role="search" class="mt-6 relative max-w-3xl" data-search-widget>
+        <form action="{% url 'search' %}" method="get" role="search" class="mt-6 relative z-30 max-w-3xl" data-search-widget>
             {% if category_filter %}<input type="hidden" name="category" value="{{ category_filter }}">{% endif %}
             <label for="search-q" class="sr-only">كلمات البحث</label>
             <div class="kz-glass rounded-2xl flex items-center gap-2 ps-4 pe-2 py-2 shadow-card">
@@ -30,7 +30,7 @@
                 <input id="search-q" type="search" name="q" value="{{ query }}" data-search-input class="flex-1 min-w-0 bg-transparent outline-none py-2" placeholder="ابحث عن كورسات، مقالات، منح، كتب…" autocomplete="off" maxlength="120">
                 <button type="submit" class="kz-btn kz-btn-primary">بحث</button>
             </div>
-            <div data-search-list class="kz-card absolute inset-x-0 top-[calc(100%+.5rem)] z-20 py-2 max-h-80 overflow-y-auto kz-search-results" hidden></div>
+            <div data-search-list class="kz-card absolute inset-x-0 top-[calc(100%+.5rem)] z-50 shadow-lg py-2 max-h-80 overflow-y-auto kz-search-results" hidden></div>
 
             {% if query or category_filter %}
             <div class="mt-4 flex flex-wrap items-center gap-3">

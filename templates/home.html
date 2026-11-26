@@ -15,14 +15,14 @@
             <h1 id="hero-title" class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.2]" data-hero-split>{{ hero_sections.title|default:"كنوز المعرفة في مكان واحد" }}</h1>
             <p class="mt-5 text-lg md:text-xl text-ink-2 max-w-xl" data-hero-fade>{{ hero_sections.subtitle|default:"كورسات، مقالات، منح تدريبية، وكتب وملخصات — اختيارات موثوقة تساعدك على التعلّم والتقدّم." }}</p>
 
-            <form action="{% url 'search' %}" method="get" role="search" class="mt-8 relative max-w-xl" data-search-widget data-hero-fade>
+            <form action="{% url 'search' %}" method="get" role="search" class="mt-8 relative z-30 max-w-xl" data-search-widget data-hero-fade>
                 <label for="hero-search" class="sr-only">ابحث عن كورسات، مقالات، منح، كتب</label>
                 <div class="kz-glass rounded-2xl flex items-center gap-2 ps-4 pe-2 py-2 shadow-card">
                     {% icon "search" "text-muted" %}
                     <input id="hero-search" type="search" name="q" data-search-input class="flex-1 bg-transparent outline-none py-2" placeholder="ابحث عن كورسات، مقالات، منح، كتب…" autocomplete="off" aria-expanded="false" required minlength="2">
                     <button type="submit" class="kz-btn kz-btn-primary">بحث</button>
                 </div>
-                <div data-search-list class="kz-card absolute inset-x-0 top-[calc(100%+.5rem)] z-20 py-2 max-h-80 overflow-y-auto kz-search-results" hidden></div>
+                <div data-search-list class="kz-card absolute inset-x-0 top-[calc(100%+.5rem)] z-50 shadow-lg py-2 max-h-80 overflow-y-auto kz-search-results" hidden></div>
             </form>
 
             <div class="mt-6 flex flex-wrap gap-3" data-hero-fade>
