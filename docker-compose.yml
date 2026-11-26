@@ -25,7 +25,7 @@ services:
       gunicorn --chdir /usr/src/app --timeout 120
       --workers ${GUNICORN_WORKERS:-5} --worker-tmp-dir /dev/shm
       --max-requests 1000 --max-requests-jitter 100
-      --access-logfile /dev/stdout --error-logfile /dev/stderr
+      --access-logfile - --error-logfile -
       --bind :80 kunooz.wsgi:application
     depends_on:
       kunooz-db:
