@@ -120,7 +120,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8080/health | grep '"status": "ok"'
           curl -fsS -o /dev/null http://127.0.0.1:8080/static/dist/manifest.json
-          docker exec kz id -u | grep -v '^0$'      # يعمل بمستخدم غير root
+          docker exec kz stat -c %u /proc/1 | grep -v '^0$'   # gunicorn (PID 1) يعمل بمستخدم غير root
           docker logs kz | tail -20
       - name: Container healthcheck
         run: |

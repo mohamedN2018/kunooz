@@ -13,10 +13,17 @@ from .editor import PostEditorWidget
 MAX_UPLOAD_IMAGE_BYTES = 5 * 1024 * 1024  # 5MB — FILE_UPLOAD_MAX_MEMORY_SIZE لا يحدّ حجم الرفع فعلياً
 
 
+MAX_UPLOAD_IMAGE_PIXELS = 40_000_000
+
+
 def check_image_size(upload):
     """يرفض الصور الأكبر من 5MB (يُستدعى من clean_<field> في النماذج)."""
     if upload and hasattr(upload, 'size') and upload.size > MAX_UPLOAD_IMAGE_BYTES:
         raise forms.ValidationError('حجم الصورة أكبر من 5 ميجابايت.')
+    # ملف صغير بأبعاد هائلة يُفك كاملاً في الذاكرة عند إنشاء المصغّرة (مئات الميجابايت) → نرفضه قبل الفك
+    image = getattr(upload, 'image', None)
+    if image is not None and image.width * image.height > MAX_UPLOAD_IMAGE_PIXELS:
+        raise forms.ValidationError('أبعاد الصورة كبيرة جداً (الحد 40 ميجابكسل).')
     return upload
 
 
@@ -109,7 +116,7 @@ class RegisterForm(UserCreationForm):
 
     def clean_email(self):
         email = self.cleaned_data.get('email')
-        if User.objects.filter(email=email).exists():
+        if email and User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError('هذا البريد الإلكتروني مستخدم بالفعل!')
         return email
 
@@ -197,10 +204,10 @@ class PostForm(forms.ModelForm):
             'category': forms.Select(attrs={'required': True}),
             'content': PostEditorWidget(),
             'image': forms.FileInput(attrs={
-                'accept': 'image/*'
+                'accept': 'image/*', 'data-preview': '#preview-image'
             }),
             'featured_image': forms.FileInput(attrs={
-                'accept': 'image/*'
+                'accept': 'image/*', 'data-preview': '#preview-featured'
             }),
             'excerpt': forms.Textarea(attrs={
                 'rows': 3,

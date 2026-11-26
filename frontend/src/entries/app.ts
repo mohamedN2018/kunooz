@@ -26,7 +26,7 @@ function initAjaxActions(): void {
     try {
       const res = await fetch(btn.dataset.ajaxPost!, { method: 'POST', headers: { 'X-CSRFToken': csrfToken(), 'X-Requested-With': 'XMLHttpRequest' } });
       const data = (await res.json().catch(() => ({}))) as { success?: boolean };
-      if (!res.ok || data.success === false) throw new Error(String(res.status));
+      if (!res.ok || res.redirected || data.success !== true) throw new Error(String(res.status));
       const target = btn.dataset.remove ? document.querySelector<HTMLElement>(btn.dataset.remove) : null;
       if (target) { target.style.transition = 'opacity .3s'; target.style.opacity = '0'; window.setTimeout(() => target.remove(), 300); }
       toast(btn.dataset.success || 'تم', 'success');

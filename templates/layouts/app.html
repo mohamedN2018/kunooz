@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load ui %}
 {% comment %}هيكل لوحات المستخدم والطاقم: قائمة جانبية + محتوى. الكتل: app_title، app_lead، app_actions، app_body.{% endcomment %}
 {% block meta %}<meta name="robots" content="noindex, nofollow">{% endblock %}
-{% block ad_header %}{% endblock %}{% block ad_footer %}{% endblock %}
+{% block ad_header %}{% endblock %}{% block ad_footer %}{% endblock %}{% block ad_sidebar %}{% endblock %}{% block ad_scripts %}{% endblock %}
 {% block page_entry %}{% vite_asset 'app' %}{% endblock %}
 {% block content %}
 <div class="kz-container py-8 kz-app">

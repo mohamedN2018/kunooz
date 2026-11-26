@@ -136,6 +136,11 @@ celerybeat.pid
 
 # Environments
 .env
+.env.*
+!.env.example
+*.dump
+*.sql
+*.sqlite3
 .envrc
 .venv
 env/

@@ -195,11 +195,8 @@ class AdvancedAnalyticsMiddleware:
 
     def get_client_ip(self, request):
         """استخراج عنوان IP الحقيقي (مع إخفاء آخر جزء إذا كان ANONYMIZE_IP مفعلاً)"""
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0].strip()
-        else:
-            ip = request.META.get('REMOTE_ADDR')
+        from core.ratelimit import client_ip
+        ip = client_ip(request)
         try:
             addr = ipaddress.ip_address(ip)
         except (ValueError, TypeError):
@@ -211,8 +208,8 @@ class AdvancedAnalyticsMiddleware:
     
     def get_raw_ip(self, request):
         # GeoIP يحتاج العنوان الكامل؛ لا يُخزَّن، المخزَّن هو المُخفى
-        forwarded = request.META.get('HTTP_X_FORWARDED_FOR')
-        return forwarded.split(',')[0].strip() if forwarded else request.META.get('REMOTE_ADDR')
+        from core.ratelimit import client_ip
+        return client_ip(request)
 
     def get_header_country(self, request):
         code = (request.META.get('HTTP_CF_IPCOUNTRY') or request.META.get('HTTP_X_COUNTRY_CODE') or '').upper()

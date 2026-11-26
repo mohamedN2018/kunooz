@@ -41,9 +41,9 @@ export function initForms(): void {
     on(field, 'input', update); update();
   });
 
-  $$<HTMLFormElement>('form[data-once]').forEach((form) => on(form, 'submit', () => {
+  $$<HTMLFormElement>('form[data-once]').forEach((form) => on(form, 'submit', (e: SubmitEvent) => {
     const btn = form.querySelector<HTMLButtonElement>('button[type=submit]:not([data-keep])');
-    if (btn) window.setTimeout(() => { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }, 0);
+    if (btn) window.setTimeout(() => { if (e.defaultPrevented) return; btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }, 0);
   }));
 
   $$<HTMLElement>('[data-copy], [data-copy-from]').forEach((btn) => on(btn, 'click', async () => {

@@ -42,10 +42,11 @@
     {% vite_client %}
     {% vite_asset 'base' %}
     <link rel="stylesheet" href="{% static 'css/kz-ads.css' %}">
-    {% if url_media.ads_enabled and url_media.adsense_client %}
+    {# لا سكربتات إعلانية على صفحات الدخول/الحساب/اللوحات/المعاينة: الـ layouts تُفرغ هذه الكتلة #}
+    {% block ad_scripts %}{% if url_media.ads_enabled and url_media.adsense_client and not is_preview %}
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ url_media.adsense_client|urlencode }}" crossorigin="anonymous"></script>
-    {% endif %}
-    <noscript><style>.kz-nav{display:flex!important;flex-wrap:wrap}[data-drawer-open],[data-back-to-top]{display:none!important}</style></noscript>
+    {% endif %}{% endblock %}
+    <noscript><style>.kz-nav{display:flex!important;flex-wrap:wrap}[data-drawer-open],[data-back-to-top]{display:none!important}.kz-pop{position:static!important;opacity:1!important;visibility:visible!important;transform:none!important}</style></noscript>
     {% block extra_css %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}" data-scene="{% block scene %}{% endblock %}" data-scene-tone="{% block scene_tone %}{% endblock %}">
@@ -56,13 +57,13 @@
 
     <main id="main" class="kz-main" tabindex="-1">
         {% include "components/messages.html" %}
-        {% block ad_header %}<div class="kz-container">{% ad_slot 'header_banner' %}</div>{% endblock %}
+        {% block ad_header %}{% if not is_preview %}<div class="kz-container">{% ad_slot 'header_banner' %}</div>{% endif %}{% endblock %}
         {% block content %}{% endblock %}
-        {% block ad_footer %}<div class="kz-container">{% ad_slot 'footer_banner' %}</div>{% endblock %}
+        {% block ad_footer %}{% if not is_preview %}<div class="kz-container">{% ad_slot 'footer_banner' %}</div>{% endif %}{% endblock %}
     </main>
 
     {# شريط إعلاني جانبي يظهر على الشاشات العريضة فقط (يسار الصفحة في RTL) #}
-    <div class="hidden 2xl:block fixed end-3 top-28 z-30 w-40" data-noprint>{% ad_slot 'sidebar_left' %}</div>
+    {% block ad_sidebar %}{% if not is_preview %}<div class="hidden 2xl:block fixed end-3 top-28 z-30 w-40" data-noprint>{% ad_slot 'sidebar_left' %}</div>{% endif %}{% endblock %}
 
     {% include "components/footer.html" %}
     {% include "components/search_dialog.html" %}

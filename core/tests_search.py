@@ -170,9 +170,11 @@ class SearchViewTests(TestCase):
 
     def test_nul_and_control_characters(self):
         self.make('مقال عادي')
-        resp = self.client.get('/search/', {'q': 'مقال\x00\x01'})
+        resp = self.client.get('/search/', {'q': 'مقال\x01'})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual([p.title for p in resp.context['results']], ['مقال عادي'])
+        # NUL يُرفض مبكراً (RejectNullBytesMiddleware) بدل 500 على PostgreSQL
+        self.assertEqual(self.client.get('/search/', {'q': 'مقال\x00'}).status_code, 400)
 
     def test_query_of_only_diacritics_returns_nothing(self):
         self.make('مقال عادي')

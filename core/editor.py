@@ -71,6 +71,8 @@ def upload_editor_image(request):
             fmt = image.format
         except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
             return _error(f'الملف "{upload.name}" ليس صورة صالحة')
+        if image.width * image.height > 40_000_000:   # قبل أي فك للبكسلات
+            return _error(f'أبعاد الصورة "{upload.name}" كبيرة جداً (الحد 40 ميجابكسل)')
         if fmt not in ALLOWED_IMAGE_FORMATS:
             return _error('الصيغ المسموحة: JPG, PNG, WEBP, GIF')
 

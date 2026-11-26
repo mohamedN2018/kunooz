@@ -305,8 +305,9 @@ class ViewCounterTests(Base):
     def test_different_visitors_counted_separately(self):
         self.get(ip='10.0.0.1')
         self.get(ip='10.0.0.2')
+        # نفس الـ IP بمتصفح آخر لا يُحسب (User-Agent يتحكم فيه الزائر فكان تدويره يضخّم العدّاد)
         self.get(ip='10.0.0.1', ua='Mozilla/5.0 Firefox/120')
-        self.assertEqual(self.views(), 3)
+        self.assertEqual(self.views(), 2)
 
     def test_counted_again_after_window_expires(self):
         self.get()

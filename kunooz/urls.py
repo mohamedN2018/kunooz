@@ -14,6 +14,7 @@ from core.sitemaps import CategorySitemap, PostSitemap, StaticViewSitemap, TagSi
 from core.views import robots_txt, health
 from core.feeds import LatestPostsFeed
 from analytics import tracking as analytics_tracking
+from core import ratelimit
 from core import pages
 
 sitemaps = {
@@ -22,6 +23,9 @@ sitemaps = {
     "tags": TagSitemap,
     "categories": CategorySitemap,
 }
+
+# نموذج دخول /admin/ لا يمر بـ login_view: نفس حد المحاولات (10 كل 15 دقيقة لكل IP)
+admin.site.login = ratelimit.limit_posts('admin-login', 10, 15 * 60)(admin.site.login)
 
 urlpatterns = [
     path('admin/', admin.site.urls),

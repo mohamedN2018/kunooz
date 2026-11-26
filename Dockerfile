@@ -25,16 +25,17 @@ ENV TZ=Africa/Cairo \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # pg_isready (انتظار القاعدة) + pg_dump (نسخ احتياطي) + tzdata. لا gcc: كل الحزم تأتي wheels جاهزة (musllinux).
-RUN apk add --no-cache tzdata postgresql-client libjpeg-turbo libwebp zlib
+RUN apk add --no-cache tzdata postgresql-client libjpeg-turbo libwebp zlib su-exec
 
 COPY requirements.txt ./
 RUN pip install --only-binary=:all: -r requirements.txt
 
-# مستخدم غير root
-RUN addgroup -S app && adduser -S -G app -h /usr/src/app app
+# مستخدم غير root بمعرّف ثابت (10001) كي لا تتغير ملكية الـ volumes مع تغيّر الصورة الأساسية.
+# الكود يبقى مملوكاً لـ root (للقراءة فقط من التطبيق)؛ الكتابة مسموحة فقط في media و /s3files.
+RUN addgroup -g 10001 -S app && adduser -u 10001 -S -G app -h /usr/src/app app
 
-COPY --chown=app:app . .
-COPY --from=assets --chown=app:app /build/static/dist static/dist
+COPY . .
+COPY --from=assets /build/static/dist static/dist
 
 # ملفات static تُجمع وقت البناء (--clear يمسح أي بقايا) وتُخدم عبر WhiteNoise.
 # الصور الموجودة في git تُحفظ في media-seed لأن media/ يُغطى بالـ volume الدائم وقت التشغيل.
@@ -44,13 +45,13 @@ RUN MY_SECRET_KEY=build-only-not-a-secret LOCAL=True DEBUG=False \
     && sed -i 's/\r$//' scripts/*.sh \
     && chmod +x scripts/*.sh \
     && mkdir -p /s3files media \
-    && chown -R app:app /s3files media media-seed staticfiles
+    && chown -R app:app /s3files media
 
-USER app
+# لا USER هنا: entrypoint يبدأ root ليصحّح ملكية الـ volumes القديمة (كانت root) ثم ينزل إلى app عبر su-exec
 EXPOSE 80
 
 # 80 يتطلب net.ipv4.ip_unprivileged_port_start=0 (مضبوط في docker-compose.yml) كي لا نغيّر منفذ Traefik/Dokploy
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
     CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:80/health', timeout=4).status == 200 else 1)"
 
 ENTRYPOINT ["/usr/src/app/scripts/entrypoint.sh"]

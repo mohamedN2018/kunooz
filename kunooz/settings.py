@@ -94,6 +94,7 @@ ANALYTICS_SETTINGS = {
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'core.middleware.RejectNullBytesMiddleware',
     # يخدم ملفات static عند DEBUG=False (مثبتة مسبقاً في requirements.txt)
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -204,6 +205,11 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+# manage.py test: uploads go to a temp dir, never into the real media/ (tests used to leave files there)
+import sys as _sys
+if len(_sys.argv) > 1 and _sys.argv[1] == 'test':
+    import tempfile as _tempfile
+    MEDIA_ROOT = Path(_tempfile.mkdtemp(prefix='kunooz-test-media-'))
 
 # ---- واجهة Vite (frontend/): الناتج في static/dist ويُقرأ manifest.json عبر {% vite_asset %} ----
 # أثناء التطوير: cd frontend && npm run dev  ثم  VITE_DEV=True (HMR)
@@ -227,10 +233,13 @@ STORAGES = {
     'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
 }
 
+# عدد الوسطاء الموثوقين أمام التطبيق (Traefik وحده = 1، Cloudflare + Traefik = 2) لاستخراج IP العميل
+TRUSTED_PROXY_HOPS = config('TRUSTED_PROXY_HOPS', default=1, cast=int)
+
 # ---- Cache: Redis إن ضُبط REDIS_URL (مشترك بين العمال: rate limit/صيانة/إعلانات دقيقة)، وإلا ذاكرة العملية ----
 _redis_url = config('REDIS_URL', default='')
 if _redis_url:
-    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.redis.RedisCache', 'LOCATION': _redis_url}}
+    CACHES = {'default': {'BACKEND': 'core.cache.SafeRedisCache', 'LOCATION': _redis_url}}
 else:
     CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 

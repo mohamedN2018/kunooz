@@ -22,7 +22,8 @@ export function initTabs(): void {
       if (focus) tabs[i].focus();
     };
 
-    const fromUrl = new URLSearchParams(location.search).get(param) || location.hash.slice(1);
+    const qs = new URLSearchParams(location.search);
+    const fromUrl = qs.get(param) || (qs.has('page') ? root.dataset.tabsPage || '' : '') || location.hash.slice(1);
     const initial = Math.max(0, tabs.findIndex((t) => t.id === fromUrl || t.getAttribute('aria-controls') === fromUrl || t.dataset.tab === fromUrl));
     select(initial);
 

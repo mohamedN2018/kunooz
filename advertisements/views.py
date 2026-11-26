@@ -65,7 +65,8 @@ def _seen_recently(kind, ad, request, seconds):
     يمنع تضخيم العدّادات بإعادة الطلب. الـ cache الافتراضي لكل عملية (تقريبي)، ودقيق مع Redis.
     """
     from core.ratelimit import client_ip
-    ident = hashlib.sha256(('%s|%s' % (client_ip(request), request.META.get('HTTP_USER_AGENT', ''))).encode()).hexdigest()[:24]
+    # IP فقط: User-Agent يتحكم فيه الزائر فكان تدويره يضخّم العدّادات التي تُبنى عليها تقارير المعلنين
+    ident = hashlib.sha256(client_ip(request).encode()).hexdigest()[:24]
     return not cache.add('adseen:%s:%s:%s' % (kind, ad.uuid, ident), 1, seconds)
 
 

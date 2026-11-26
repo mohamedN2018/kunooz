@@ -36,7 +36,7 @@ else PY=python3; fi
 step "فحص الأسرار في الملفات المتغيرة"
 CHANGED=$(git status --porcelain | awk '{print $NF}')
 if [ -n "$CHANGED" ]; then
-    if echo "$CHANGED" | grep -E '(^|/)\.env$|\.deploy\.env|db\.sqlite3|\.pem$|id_rsa' ; then
+    if echo "$CHANGED" | grep -E '(^|/)\.env$|(^|/)\.env\.|\.deploy\.env|\.sqlite3$|\.dump$|\.sql$|\.pem$|id_rsa' | grep -v '\.env\.example$' ; then
         die "ملف حساس ضمن التغييرات — أضفه إلى .gitignore"
     fi
     # shellcheck disable=SC2086
@@ -99,10 +99,12 @@ if command -v gh >/dev/null 2>&1; then
         gh run watch "$run_id" --exit-status >/dev/null || die "CI فشل على GitHub — لم يُرسل النشر. راجع: gh run view $run_id --log-failed"
         echo "CI ✓"
     else
-        warn "لم أجد تشغيل CI للـ commit — أكمل بدون انتظار"
+        [ "${SKIP_CI:-0}" = "1" ] || die "لم أجد تشغيل CI للـ commit — لم يُرسل النشر (SKIP_CI=1 لتجاوز ذلك عمداً)"
+        warn "لم أجد تشغيل CI للـ commit — أكمل لأن SKIP_CI=1"
     fi
 else
-    warn "gh غير مثبت — لن أنتظر CI قبل النشر (يُنصح: https://cli.github.com)"
+    [ "${SKIP_CI:-0}" = "1" ] || die "gh غير مثبت فلا يمكن انتظار CI — لم يُرسل النشر (SKIP_CI=1 لتجاوز ذلك عمداً)"
+    warn "gh غير مثبت — أكمل بدون CI لأن SKIP_CI=1"
 fi
 
 if [ -z "${DOKPLOY_WEBHOOK_URL:-}" ]; then
@@ -112,8 +114,9 @@ fi
 
 step "تشغيل النشر على Dokploy"
 # الـ webhook يتوقع حدث push بصيغة GitHub (يقرأ الفرع من ref)
-PAYLOAD=$(printf '{"ref":"refs/heads/%s","after":"%s","head_commit":{"id":"%s","message":"%s"},"commits":[]}' \
-    "$BRANCH" "$SHA" "$SHA" "$(git log -1 --format=%s | sed 's/"/\\"/g' | head -c 200)")
+# رسالة ASCII ثابتة: عنوان الـ commit العربي قد يُقطع وسط حرف UTF-8 أو يحوي محارف تكسر JSON
+PAYLOAD=$(printf '{"ref":"refs/heads/%s","after":"%s","head_commit":{"id":"%s","message":"deploy %s"},"commits":[]}' \
+    "$BRANCH" "$SHA" "$SHA" "$(echo "$SHA" | cut -c1-7)")
 HTTP=$(curl -sS -o /tmp/kz_deploy_resp.txt -w '%{http_code}' -X POST "$DOKPLOY_WEBHOOK_URL" \
     -H 'Content-Type: application/json' -H 'X-GitHub-Event: push' --data "$PAYLOAD" || echo 000)
 echo "Dokploy: HTTP $HTTP — $(cat /tmp/kz_deploy_resp.txt 2>/dev/null)"

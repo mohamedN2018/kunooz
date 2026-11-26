@@ -73,7 +73,7 @@ async function initMap(): Promise<void> {
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 6 }).addTo(map);
   const color = cssVar('--kz-brand');
   const group = L.featureGroup(points.map((p) =>
-    L.circleMarker([p.lat, p.lng], { radius: Math.min(22, 6 + Math.sqrt(p.visits)), color, weight: 2, fillColor: color, fillOpacity: 0.35 }).bindTooltip(`${p.name}: ${p.visits}`)));
+    L.circleMarker([p.lat, p.lng], { radius: Math.min(22, 6 + Math.sqrt(p.visits)), color, weight: 2, fillColor: color, fillOpacity: 0.35 }).bindTooltip(() => { const el = document.createElement('span'); el.textContent = `${p.name}: ${p.visits}`; return el; })));
   group.addTo(map);
   if (points.length > 1) map.fitBounds(group.getBounds().pad(0.4), { maxZoom: 4 });
   else map.setView([points[0].lat, points[0].lng], 4);

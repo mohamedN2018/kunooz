@@ -468,9 +468,7 @@ def should_count_view(request, post):
     user = request.user
     if user.is_authenticated and (user.is_staff or post.author_id == user.id):
         return False
-    ident = hashlib.sha256(
-        ('%s|%s' % (ratelimit.client_ip(request), request.META.get('HTTP_USER_AGENT', ''))).encode()
-    ).hexdigest()[:24]
+    ident = hashlib.sha256(ratelimit.client_ip(request).encode()).hexdigest()[:24]
     # cache.add ذري: تنجح لأول طلب فقط خلال النافذة
     return cache.add('postview:%s:%s' % (post.pk, ident), 1, VIEW_COUNT_WINDOW_SECONDS)
 
@@ -546,7 +544,7 @@ def post_detail(request, slug):
 def post_preview(request, id):
     """معاينة منشور غير منشور (مسودة/مجدول/خاص) — للكاتب أو المحرر أو الـ staff فقط، وغير قابلة للأرشفة."""
     post = get_object_or_404(Post.objects.select_related('author', 'author__profile', 'category'), id=id)
-    if not (request.user.is_staff or post.author_id == request.user.id or is_content_editor(request.user)):
+    if not (request.user.is_staff or post.author_id == request.user.id):
         return HttpResponseForbidden("ليس لديك صلاحية لمعاينة هذا المنشور")
     post.content = sanitize_html(post.content)
     messages.info(request, f'معاينة — حالة المنشور: {post.get_status_display()}' + (' (مجدول)' if post.is_scheduled else ''))
@@ -649,8 +647,8 @@ def edit_post(request, id):
     categories = Category.objects.all()
 
     # التحقق من صلاحية المستخدم
-    if not (request.user.is_staff or post.author == request.user or 
-            (hasattr(request.user, 'profile') and request.user.profile.is_content_editor)):
+    # المحرر غير الـ staff يعدّل منشوراته فقط (الشرط السابق كان صحيحاً دائماً لأي محرر)
+    if not (request.user.is_staff or post.author_id == request.user.id):
         return HttpResponseForbidden("ليس لديك صلاحية لتعديل هذا المنشور")
     
     if request.method == 'POST':
@@ -699,12 +697,15 @@ def restore_revision(request, id, revision_id):
     if request.method != 'POST':
         return HttpResponseForbidden()
     post = get_object_or_404(Post, id=id)
-    if not (request.user.is_staff or post.author_id == request.user.id or is_content_editor(request.user)):
+    if not (request.user.is_staff or post.author_id == request.user.id):
         return HttpResponseForbidden("ليس لديك صلاحية لتعديل هذا المنشور")
     revision = get_object_or_404(PostRevision, id=revision_id, post=post)
     with transaction.atomic():
         PostRevision.snapshot(post, request.user)
         post.title, post.excerpt, post.content = revision.title, revision.excerpt, revision.content
+        # نسخة قديمة لم تُراجع لا تُنشر مباشرة عند من لا يملك حق النشر
+        if post.status == 'published' and not can_publish(request.user):
+            post.status = 'review'
         post.save()
     messages.success(request, f'تم استرجاع نسخة {revision.created_at:%Y-%m-%d %H:%M}. النسخة السابقة محفوظة في السجل.')
     return redirect('edit_post', id=post.id)
@@ -867,7 +868,9 @@ def login_view(request):
         return redirect('home')
     
     ip = ratelimit.client_ip(request)
-    if request.method == 'POST' and ratelimit.is_limited('login', ip, LOGIN_MAX_ATTEMPTS):
+    target = 'u:' + (request.POST.get('username') or '').strip().lower()[:150]
+    if request.method == 'POST' and (ratelimit.is_limited('login', ip, LOGIN_MAX_ATTEMPTS)
+                                     or ratelimit.is_limited('login', target, LOGIN_MAX_ATTEMPTS)):
         messages.error(request, 'محاولات دخول كثيرة. حاول مرة أخرى بعد 15 دقيقة.')
         return render(request, 'auth/login.html', {'form': LoginForm()}, status=429)
 
@@ -875,6 +878,7 @@ def login_view(request):
         form = LoginForm(request, data=request.POST)
         if not form.is_valid():
             ratelimit.hit('login', ip, LOGIN_WINDOW_SECONDS)
+            ratelimit.hit('login', target, LOGIN_WINDOW_SECONDS)
         if form.is_valid():
             username = form.cleaned_data.get('username')
             password = form.cleaned_data.get('password')
@@ -884,7 +888,8 @@ def login_view(request):
             
             if user is not None:
                 login(request, user)
-                ratelimit.reset('login', ip)
+                # لا نصفّر عدّاد الـ IP: كان يسمح بتخمين لا نهائي بتسجيل دخول صحيح بين المحاولات
+                ratelimit.reset('login', target)
                 
                 if not remember_me:
                     request.session.set_expiry(0)
@@ -1697,7 +1702,11 @@ def delete_account(request):
 def check_username(request):
     """التحقق من توفر اسم المستخدم (AJAX)"""
     if request.method == 'GET' and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-        username = request.GET.get('username', '')
+        ip = ratelimit.client_ip(request)
+        if ratelimit.is_limited('availability', ip, 30):
+            return HttpResponse(json.dumps({'error': 'rate limited'}), content_type='application/json', status=429)
+        ratelimit.hit('availability', ip, 60)
+        username = request.GET.get('username', '')[:254]
         
         if username:
             exists = User.objects.filter(username__iexact=username).exists()
@@ -1709,7 +1718,11 @@ def check_username(request):
 def check_email(request):
     """التحقق من توفر البريد الإلكتروني (AJAX)"""
     if request.method == 'GET' and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-        email = request.GET.get('email', '')
+        ip = ratelimit.client_ip(request)
+        if ratelimit.is_limited('availability', ip, 30):
+            return HttpResponse(json.dumps({'error': 'rate limited'}), content_type='application/json', status=429)
+        ratelimit.hit('availability', ip, 60)
+        email = request.GET.get('email', '')[:254]
         
         if email:
             exists = User.objects.filter(email__iexact=email).exists()

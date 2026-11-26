@@ -50,9 +50,15 @@ TRUSTED_IFRAME_PREFIXES = (
 )
 
 
+# class من المحرر فقط (jodit*). كلاسات الموقع مثل fixed/inset-0 تسمح لكاتب بتغطية الصفحة بطبقة مزيفة.
+_SAFE_CLASS_RE = re.compile(r'^(jodit[\w-]*)(\s+jodit[\w-]*)*$')
+
+
 def _filter_attr(tag, name, value):
     if tag == 'iframe' and name == 'src':
         return value.startswith(TRUSTED_IFRAME_PREFIXES)
+    if name == 'class':
+        return bool(_SAFE_CLASS_RE.match(value.strip()))
     return name in ALLOWED_CONTENT_ATTRS.get(tag, []) or name in ALLOWED_CONTENT_ATTRS['*']
 
 
